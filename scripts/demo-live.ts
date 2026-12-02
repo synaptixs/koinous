@@ -14,6 +14,8 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   const env={...subscriptionEnvironment(),KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0',KOINOUS_DISABLED_PROVIDERS:'grok'};
   // Search credentials belong only to the app server, never install/auth children.
   if(command.purpose==='server'&&process.env.BRAVE_SEARCH_API_KEY)Object.assign(env,{BRAVE_SEARCH_API_KEY:process.env.BRAVE_SEARCH_API_KEY});
+  // Knowledge configuration belongs only to the app server, never install/auth children.
+  if(command.purpose==='server')for(const name of ['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE'])if(process.env[name]!==undefined)Object.assign(env,{[name]:process.env[name]});
   // PORT is an optional launcher setting.
   if(process.env.PORT)Object.assign(env,{PORT:process.env.PORT});
   const child=spawn(command.file,command.args,{cwd:root,env,shell:false,stdio:command.capture?['ignore','pipe','pipe']:'inherit'});

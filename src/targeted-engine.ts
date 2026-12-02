@@ -1,3 +1,4 @@
+import {pinEvidence} from './knowledge-pack.ts';
 import {participantEffort} from './reasoning.ts';
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -13,7 +14,7 @@ import {assessTargeted,targetedPrompt,parseDraftText,parseTargetedReview,materia
 import {tokenAccounting} from './token-accounting.ts';
 export type StageRequest={agent:ParticipantId;effort:'low'|'medium'};
 export type AdapterFactory=(session:Session,stage?:StageRequest)=>Adapter[];
-export async function runTargeted(s:Session,factory:AdapterFactory,emit:(s:Session,type:string,data?:Record<string,unknown>)=>void,outputDir:string,researcher:typeof researchEvidence=researchEvidence){
+export async function runTargeted(s:Session,factory:AdapterFactory,emit:(s:Session,type:string,data?:Record<string,unknown>)=>void,outputDir:string,researcher:typeof researchEvidence=researchEvidence,grounder:typeof getEvidence=getEvidence){
  const config=s.targetedConfig!,ledger=new BudgetLedger({...s.budgetPolicy!,maxCalls:Math.min(3,s.budgetPolicy!.maxCalls)}),used=new Set<Adapter>(),started=performance.now();
  s.status='running';s.participants=[...s.selection!.providers];s.budget=ledger.snapshot();
  emit(s,'session.started');emit(s,'participants.configured',{agents:s.participants,maxCalls:s.budget.policy.maxCalls,selection:s.selection});
@@ -50,16 +51,16 @@ export async function runTargeted(s:Session,factory:AdapterFactory,emit:(s:Sessi
  };
  try{
   s.cancel.signal.throwIfAborted();
-  if(s.research){emit(s,'research.started',{query:s.research.query,mode:s.research.mode});s.evidence=await researcher(s.research,s.cancel.signal);emit(s,'research.completed',{query:s.research.query,mode:s.research.mode,scope:s.evidence.research?.scope,coverage:s.evidence.research?.coverage,providers:s.evidence.research?.providers,snapshotId:s.evidence.snapshotId,sha256:s.evidence.hash,sources:s.evidence.items});}
-  else if(s.grounding==='configured'){s.evidence=await getEvidence(s.prompt,s.cancel.signal);emit(s,'grounding.pinned',{snapshotId:s.evidence.snapshotId,sha256:s.evidence.hash,source:s.evidence.source,itemCount:s.evidence.items.length});}
+  if(s.research){emit(s,'research.started',{query:s.research.query,mode:s.research.mode});pinEvidence(s,await researcher(s.research,s.cancel.signal));emit(s,'research.completed',{query:s.research.query,mode:s.research.mode,scope:s.evidence!.research?.scope,coverage:s.evidence!.research?.coverage,providers:s.evidence!.research?.providers,snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,sources:s.evidence!.items});}
+  else if(s.grounding==='configured'){pinEvidence(s,await grounder(s.prompt,s.cancel.signal));emit(s,'grounding.pinned',{snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,source:s.evidence!.source,itemCount:s.evidence!.items.length});}
   else emit(s,'grounding.skipped',{reason:'Idea and supplied context only'});
   if(s.evidence)emit(s,'evidence.snapshot',{evidence:s.evidence});
-  const draft=parseDraftText(await invoke(config.author,1,'draft',targetedPrompt(s,'draft')));
+  const draft=parseDraftText(await invoke(config.author,1,'draft',targetedPrompt(s,'draft')),s.evidence);
   if(!draft)throw new ProviderFailure('invalid_response','Invalid draft; original response preserved');
-  const review=parseTargetedReview(await invoke(config.reviewer,2,'review',targetedPrompt(s,'review',draft)),draft);
+  const review=parseTargetedReview(await invoke(config.reviewer,2,'review',targetedPrompt(s,'review',draft)),draft,s.evidence);
   if(!review)throw new ProviderFailure('invalid_response','Invalid review; no revision or repair dispatched');
   const findings=materialFindings(review);emit(s,'revision.decided',{required:findings.length>0,findingIds:findings.map(f=>f.id),reason:findings.length?'Material actionable findings require an author response':'No material actionable findings; retain original draft'});
-  if(findings.length&&!parseRevision(await invoke(config.author,3,'revision',targetedPrompt(s,'revision',draft,review)),draft,findings))throw new ProviderFailure('invalid_response','Invalid revision or missing finding responses; original retained');
+  if(findings.length&&!parseRevision(await invoke(config.author,3,'revision',targetedPrompt(s,'revision',draft,review)),draft,findings,s.evidence))throw new ProviderFailure('invalid_response','Invalid revision or missing finding responses; original retained');
   s.cancel.signal.throwIfAborted();s.status='completed';
  }catch(error){s.status=s.cancel.signal.aborted?'cancelled':error instanceof ProviderFailure&&['invalid_response','budget_denied'].includes(error.code)?'partial':'failed';emit(s,'discussion.stopped',{reason:error instanceof ProviderFailure?error.message:'Targeted workflow stopped; no retry',code:error instanceof ProviderFailure?error.code:'setup_error'});}
  s.budget=ledger.snapshot();s.targeted=assessTargeted(s);emit(s,'targeted.assessed',{targeted:s.targeted});

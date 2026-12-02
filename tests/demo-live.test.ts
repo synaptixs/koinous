@@ -49,6 +49,15 @@ test('web-search key is forwarded only to the server purpose, never install/auth
  }}finally{if(before===undefined)delete process.env.BRAVE_SEARCH_API_KEY;else process.env.BRAVE_SEARCH_API_KEY=before;}
 });
 
+test('knowledge paths reach only the app server, never setup children',async()=>{
+ const names=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE'],old={...process.env};
+ names.forEach((name,i)=>{process.env[name]='/synthetic/path with spaces/'+i;});
+ try{for(const purpose of [undefined,'server'] as const){
+  const result=await runDemoCommand({file:process.execPath,args:['-e',`console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]]))))`],capture:true,timeoutMs:3000,...(purpose?{purpose}:{})},new AbortController().signal);
+  assert.deepEqual(JSON.parse(result.stdout),purpose?Object.fromEntries(names.map((name,i)=>[name,'/synthetic/path with spaces/'+i])):{});
+ }}finally{for(const name of names){if(old[name]===undefined)delete process.env[name];else process.env[name]=old[name];}}
+});
+
 test('OpenAI-only launch passes its restriction to guarded startup without forcing login',async()=>{
  const calls:DemoCommand[]=[];
  await demoLive(['--openai-only'],{...opts,run:async c=>{calls.push(c);return ok;}});
