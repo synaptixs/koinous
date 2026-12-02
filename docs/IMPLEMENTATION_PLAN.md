@@ -45,7 +45,7 @@ See [owning adapter guide](../knowledge/README.md) for the frozen contract and u
 | U0 Contract | 10% | Pinned runtime, versioned source/evidence contract and offline fixtures | Passed: 3/3 |
 | U1 Sources/snapshot | 20% | Review, implementation, verification, documentation | Passed: 4/4 |
 | U2 Spine hybrid-search consumer | 25% | Existing pinned Spine hybrid search + related docs; explicit consumer profile and honest limits; no Spine changes | Passed: C1–C5 (5/5); PR #28 opened |
-| U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | Passed: inspect/design, implementation, verification, documentation (4/4) |
+| U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | Passed: 4/4; reviewed and delivered in PR #29 |
 | U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | To do |
 | U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | To do |
 
@@ -4231,3 +4231,12 @@ impact is recorded above; no exhaustive graph coverage is claimed.
 
 UKG75% unchanged. Review fixes and verification complete; commit/push/PR delivery
 underway. U4/U5 remain pending and this does not authorize any model run.
+
+#### U3 review/delivery closed — PR29 (2026-12-02)
+
+[PR #29](https://github.com/synaptixs/koinous/pull/29) is open against Synqo main
+after commit1781476 and push. Four review regressions corrected; final offline
+gates passed on the reviewed code. U3 implementation and its separate delivery task
+are complete; merge remains pending. UKG75% and original product/P6 unchanged.
+U4 UI/history/export experience and U5 independent acceptance remain pending.
+No Spine modifications or model calls.
