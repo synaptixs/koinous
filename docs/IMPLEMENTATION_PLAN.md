@@ -44,7 +44,7 @@ See [owning adapter guide](../knowledge/README.md) for the frozen contract and u
 |---|---:|---|---|
 | U0 Contract | 10% | Pinned runtime, versioned source/evidence contract and offline fixtures | Passed: 3/3 |
 | U1 Sources/snapshot | 20% | Review, implementation, verification, documentation | Passed: 4/4 |
-| U2 Retrieval/traversal | 25% | Independent code/doc hits and bounded traversal in Spine | To do |
+| U2 Spine hybrid-search consumer | 25% | Existing pinned Spine hybrid search + related docs; explicit consumer profile and honest limits; no Spine changes | C1–C4 passed (4/5); review/delivery pending |
 | U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | To do |
 | U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | To do |
 | U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | To do |
@@ -68,7 +68,9 @@ recommendation-quality claim follows from loaded references.
 
 Native3.74.1 lacks independent-document hits and bounded traversal. describe reports
 both false; retrieve returns UNSUPPORTED_CAPABILITY without running search. U1 retains
-unbound document nodes; U2 closes retrieval gaps in Spine's owning layer. Existing
+unbound document nodes. U2 now plans a separately versioned Synqo consumer profile
+for existing Spine hybrid search and associated documents; it does not change Spine
+or claim the strict v2.0 guarantees are supported. Existing
 saved packs can be resolved exactly after registration; U1 generates no retrieval pack.
 
 Initial verification limitation (resolved below): npm run check passed TypeScript and703/704 Node tests,
@@ -4024,3 +4026,118 @@ package is R2, not another repetition of R1. The R1 remaining-work estimate is n
 zero for its engineering scope, while the original P0–P6 weighting/denominator is
 unchanged. Track 100%, task 3/3; overall remains 48.33%, P5 final pilot gate 0/1.
 No model-testing authorization is inferred from this authentication acceptance.
+
+
+### U2 replanned — consume existing Spine hybrid search (2026-12-02)
+
+The user clarified that Synqo consumes the complete existing pinned Spine knowledge
+setup. Spine source changes are outside this project. Native Spine PR733 was closed
+unmerged; its withdrawn work contributes no UKG delivery credit. U0/U1 stay complete;
+UKG30%, original product48.33%, and P6 80% are unchanged.
+
+Use existing Spine3.74.1 hybrid search (name/content BM25/graph, reciprocal-rank fusion),
+associated docs and read-only context tools. Synqo owns registration/scope, transport,
+budgets, exact source/excerpt validation and immutable evidence packs. No duplicated
+ranker, graph generator or cache implementation. No runtime upgrade/model calls.
+
+| Supported by existing Spine | Remaining consumer work / limit |
+|---|---|
+| search_graph with name/content/graph, model=null | Wire a controlled pinned MCP session to registered immutable scope |
+| Associated docs; docs_for(symbol) | Exact saved excerpts; do not advertise independent prose-only doc search |
+| explain_symbol, blast_radius, regression_gaps, map_repo, file_insights | Allowlisted context reads, preserve unresolved/truncated caveats |
+| Optional existing project knowledge | Admit only same-project, revision-compatible registered inputs |
+| Existing extraction/readers/cache | Prepare/warm selected snapshot view; verify cold/warm behavior without rebuilding Spine |
+
+Current U1 knowledge.retrieve still refuses all requests under frozen2.0, which
+requires strict internal traversal caps and independent document hits. The plan
+adds an explicit opt-in Synqo2.1.0 spine-hybrid-v1 consumer profile; this is proposed,
+not implemented. Frozen2.0 bytes/strict refusals, v1 publication checks and old saved
+packs remain unchanged. Runtime pin remains3.74.1. Native source snapshots keep their
+original identities; new packs carry their own version/profile.
+
+Independent document-only search and strict internal maxHops/maxVisited remain
+unavailable in this profile. They do not block the supported hybrid workflow. Use
+outer request deadline/cancellation, bounded returned items and prompt budgets; never
+claim a two-hop explanation or clipped output bounds Spine's internal walk. Unknown
+totals stay unknown; ranking/absence/proximity is not proof of completeness or cause.
+
+U2 has five equally weighted delivery checkpoints within its unchanged25%:
+1. Consumer profile/negotiation implemented, preserving old behavior.
+2. Real pinned Spine hybrid search over the registered immutable source view wired.
+3. Associated context/exact evidence pack and request/output budgets implemented.
+4. Offline transport/fault/scope/provenance/compatibility gates passed without models.
+5. Synqo-only review, owning docs and delivery handoff complete.
+All are0/5; planning completion is not implementation credit.
+
+A guarded in-process probe of installed3.74.1 matched all nine pinned knowledge-module
+hashes and exercised seven public MCP handlers. Expected code rank2/top8, linked doc
+returned, replay identical, forbidden network/embedding attempts0. It confirms existing
+capabilities, not an implemented Synqo client or a recommendation-quality advantage.
+The new MCP transport/profile remain implementation work.
+
+Consumer setup and contract: [knowledge guide](../knowledge/README.md#spine-hybrid-consumer-21).
+No application/adapter/schema/pin changes are made by this planning-only update.
+
+
+### U2 consumer implemented — verification underway (2026-12-02)
+
+Synqo now implements explicit2.1.0/spine-hybrid-v1 describe/retrieve/resolve over the
+unchanged installed Spine3.74.1 MCP knowledge server. Registered snapshot bytes alone
+enter the private source view; no client root/URL/tool passthrough. Native code
+ranking is preserved, associated docs are checked against native bindings, exact
+U1 excerpts and direct native relationships form a separate hashed pack. Strict2.0
+refusal/replay and approved-publication v1 remain unchanged. Runtime pin/frozen schema
+bytes unchanged; optional installation adds only the mcp extra at the same version.
+
+Existing Node MCP SDK provides transport. Up to4 read-only calls share an outer
+deadline; output/prompt/item limits, owned process-group cleanup and per-session
+network/model guard audits are enforced. One session per request reuses native cache
+within that session; cold setup is measured, cross-request persistence is not claimed.
+No duplicated index/ranker, Spine source change, provider login or model calls.
+
+C1–C3 pass.26 actual pinned-runtime cases passed, including related docs/all allowed
+context tools, stable packs and SIGTERM descendant cleanup. Full npm gate and U1
+installed compatibility are underway. U2 is3/5, UKG45%; source-contract, model-policy
+and phase weights unchanged. C5 review/delivery remains separate from this local
+implementation request. U3 discussion wiring and U4 web UI/history/exports remain
+unstarted; this is currently an optional CLI/backend capability.
+
+
+#### U2 offline verification passed (2026-12-02)
+
+Final npm run check passed: TypeScript,706 Node tests,33 guest Python tests,17
+legacy knowledge tests with1 explicit installed-runtime skip, and12 consumer cases
+with16 explicit installed-runtime skips. Separate installed3.74.1 suites passed:
+U1 18 cases and U2 28 cases. Actual MCP verifies all read-only context tools, associated
+documents, native relationships, deterministic exact packs, compatibility, scope,
+budgets and SIGTERM child cleanup. Session guard audit has zero blocked attempts.
+One real81-source Synqo snapshot search used4 native reads and returned8 admitted
+items in2060ms (one observation, not an SLO); stdio resolve replayed exactly offline.
+The fixed source snapshot is4efe3fd, not a fresh extraction of current main.
+
+U2 C1–C4 passed; C5 review/delivery remains pending. UKG50%=10%+20%+25%*4/5.
+Local implementation task complete after docs/artifacts; no commit/push/PR or model
+calls in this request. Frozen2.0 contract/schema/pin bytes unchanged; Spine checkouts
+untouched. Unsupported independent docs/strict internal traversal remain disclosed.
+
+#### U2 review and final offline gate (2026-12-02)
+
+Review corrected three consumer boundary defects: prompt selection now measures the
+actual returned count at the nine-to-ten-item boundary; saved omission IDs/reasons
+must agree with snapshot entities and excerpt availability; whitespace-only queries
+are rejected before backend execution. Regression cases failed before each correction
+and pass after it. No changes to Spine or model calls.
+
+Final `npm run check`: typecheck,706 Node tests,33 guest Python tests,17 legacy
+knowledge cases (1 explicit installed-runtime skip),14 consumer cases (18 installed
+skips) passed. Explicit pinned3.74.1 suites passed32 consumer and18 legacy cases.
+The installed suite inherits basic cases; these totals are executions, not distinct
+independent scenarios. Frozen2.0 contract/schema/runtime pin and published-PKG v1
+remain unchanged. U2 remains4/5 until the review/delivery PR is opened.
+
+Measured PKG impact before review edits: consumer.search has1 typed caller and0
+unresolved calls; consumer.validate_pack has2 typed callers and4 untraced same-name
+calls (all shown),0 associated docs; neither result was truncated. Caller counts
+are floors. regression_gaps marks consumer.dispatch as uncovered by its static
+graph; dynamic unittest dispatch and real MCP/stdio coverage pass. This is a graph
+coverage limitation, not proof of absent execution.

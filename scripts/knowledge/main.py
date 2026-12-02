@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 import sys
 import subprocess
+import signal
 
 # Fixed trusted module directory also works with Python -I (no ambient PYTHONPATH).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,6 +29,9 @@ def main():
     worker = commands.add_parser('serve', help='Serve only registered immutable snapshots over stdio')
     worker.add_argument('--registry', type=Path, required=True)
     args = parser.parse_args()
+    def cancel(_signum, _frame):
+        raise KeyboardInterrupt
+    previous_signal = signal.signal(signal.SIGTERM, cancel) if args.command == 'serve' else None
     try:
         backend = SpineBackend()
         if args.command == 'build':
@@ -50,6 +54,11 @@ def main():
     except (OSError, ValueError, TimeoutError):
         print('Knowledge operation refused: INVALID_REQUEST', file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        if previous_signal is not None:
+            signal.signal(signal.SIGTERM, previous_signal)
 
 
 if __name__ == '__main__':

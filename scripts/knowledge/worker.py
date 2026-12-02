@@ -38,7 +38,11 @@ class Adapter:
                 raw_pack = read_file(snapshot.directory, artifact['handle'], MAX_RESPONSE)
                 require(sha(raw_pack) == artifact['sha256'], 'SNAPSHOT_MISMATCH')
                 pack = parse(raw_pack)
-                snapshot.validate_pack(pack)
+                if pack.get('contractVersion') == '2.1.0':
+                    from consumer import validate_pack
+                    validate_pack(snapshot, pack)
+                else:
+                    snapshot.validate_pack(pack)
                 key = (entry['snapshotId'], pack['packSha256'])
                 require(key not in self.packs, 'SCOPE_DENIED')
                 self.packs[key] = pack
@@ -57,6 +61,9 @@ class Adapter:
         require(isinstance(request, dict))
         params = request.get('params', {})
         require(isinstance(params, dict))
+        if params.get('contractVersion') == '2.1.0':
+            from consumer import dispatch
+            return dispatch(self, request)
         require(params.get('contractVersion') == '2.0.0', 'UNSUPPORTED_CONTRACT')
         require(params.get('semantic', 'none') == 'none', 'UNSUPPORTED_CAPABILITY')
         method = request.get('method')
@@ -76,26 +83,30 @@ class Adapter:
             raise KnowledgeError('UNSUPPORTED_CAPABILITY')
         pack = self.packs.get((params['snapshotId'], params['packSha256']))
         require(pack is not None, 'SNAPSHOT_MISMATCH')
+        require(pack.get('contractVersion') == '2.0.0', 'UNSUPPORTED_CONTRACT')
         items = {i['evidenceId']: i for i in pack['items']}
         require(set(params['evidenceIds']) <= set(items), 'SCOPE_DENIED')
         return {**snapshot.scope, 'kind': 'resolved', 'packSha256': params['packSha256'],
                 'items': [deepcopy(items[e]) for e in params['evidenceIds']]}
 
 
-def domain_error(request_id, code):
+def domain_error(request_id, code, version='2.0.0'):
     return {'jsonrpc': '2.0', 'id': request_id, 'error': {'code': -32000,
             'message': 'Knowledge request refused: ' + code,
-            'data': {'contractVersion': '2.0.0', 'code': code, 'retriable': False, 'modelsCalled': 0}}}
+            'data': {'contractVersion': version, 'code': code, 'retriable': False, 'modelsCalled': 0}}}
 
 
 def handle(adapter, raw):
     request_id = None
+    version = '2.0.0'
     try:
         request = parse(raw)
     except (KnowledgeError, RecursionError):
         return {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Invalid JSON'}}
     try:
         require(isinstance(request, dict) and request.get('jsonrpc') == '2.0')
+        if isinstance(request.get('params'), dict) and request['params'].get('contractVersion') == '2.1.0':
+            version = '2.1.0'
         request_id = request.get('id')
         require(isinstance(request_id, str) and bool(request_id) and len(request_id) <= 80
                 and all(c.isascii() and (c.isalnum() or c in '_-') for c in request_id))
@@ -110,9 +121,9 @@ def handle(adapter, raw):
     except KnowledgeError as exc:
         # Invalid IDs must not be reflected (may contain source text or secrets).
         safe_id = request_id if isinstance(request_id, str) and len(request_id) <= 80 and request_id.isascii() and all(c.isalnum() or c in '_-' for c in request_id) else None
-        return domain_error(safe_id, exc.code)
+        return domain_error(safe_id, exc.code, version)
     except Exception:
-        return domain_error(None, 'INVALID_REQUEST')
+        return domain_error(None, 'INVALID_REQUEST', version)
 
 
 def serve(adapter, input_stream=None, output_stream=None):

@@ -18,7 +18,7 @@
     "setup": "node --experimental-strip-types scripts/setup.ts",
     "start:real": "node --experimental-strip-types scripts/start-real.ts",
     "demo:live": "node --experimental-strip-types scripts/demo-live.ts",
-    "test:knowledge": "python3 -B tests/knowledge.test.py"
+    "test:knowledge": "python3 -B tests/knowledge.test.py && python3 -B tests/knowledge-consumer.test.py"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.316",

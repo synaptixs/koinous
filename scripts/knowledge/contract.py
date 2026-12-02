@@ -73,12 +73,14 @@ def parse(raw: bytes):
         raise KnowledgeError('INVALID_REQUEST') from exc
 
 
-def validate(value: object, definition: str) -> None:
+def validate(value: object, definition: str, *, schema: dict | None = None) -> None:
     """Validate the closed schema subset used by the frozen v2 contract.
 
     Not a general JSON Schema engine. Unknown schema keywords are rejected so a future
     contract cannot silently bypass a rule this validator does not implement.
     """
+    definitions = (schema if schema is not None else SCHEMA)['$defs']
+
     def matches(item, spec):
         try:
             visit(item, spec)
@@ -93,7 +95,7 @@ def validate(value: object, definition: str) -> None:
         require(not set(spec) - allowed)
         if '$ref' in spec:
             require(spec['$ref'].startswith('#/$defs/'))
-            return visit(item, SCHEMA['$defs'][spec['$ref'].split('/')[-1]])
+            return visit(item, definitions[spec['$ref'].split('/')[-1]])
         if 'const' in spec:
             require(type(item) is type(spec['const']) and item == spec['const'])
         if 'enum' in spec:
@@ -128,7 +130,7 @@ def validate(value: object, definition: str) -> None:
         elif kind == 'integer':
             require(spec.get('minimum', item) <= item <= spec.get('maximum', item))
     canonical(value)
-    visit(value, SCHEMA['$defs'][definition])
+    visit(value, definitions[definition])
 
 
 def safe_path(value: str) -> bool:
