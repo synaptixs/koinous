@@ -25,7 +25,11 @@ export class MockAdapter implements Adapter {
     if (signal.aborted) throw new Error('Cancelled');
     if(prompt.startsWith('Text-only decision task.')){
       const draft={recommendation:'Run a reversible pilot.',rationale:'Assumption: a pilot can test feasibility. Defer if no measurable success criterion exists.',claims:[{id:'c1',kind:'assumption',text:'The proposal can be tested with a bounded pilot.'}],risks:['Demand and feasibility are unknown.'],nextSteps:['Owner: define acceptance and stop on any failed criterion.']};
-      return {text:JSON.stringify(prompt.includes('Review the supplied draft')?{summary:'Mock review: no material issue found.',findings:[]}:draft),usage:{inputTokens:0,outputTokens:0,usd:0},accounting:{primary:{inputTokens:0,outputTokens:0,usd:0},auxiliary:{},unclassified:{},auxiliaryVisibility:'reported'}};
+      const data=JSON.parse(prompt.split('TASK DATA:\n')[1]?.split('\n')[0]??'{}');
+      const evidence=data.evidence?JSON.parse(data.evidence.startsWith('{')?data.evidence:'null'):null;
+      const binding=evidence?.profile==='spine-hybrid-v1'?{version:2,knowledge:{snapshotId:evidence.snapshotId,packSha256:evidence.packSha256},evidenceRequests:[]}:{};
+      const answer=round===2?{...binding,summary:'Mock review: no material issue found.',findings:[]}:{...binding,...draft,...(evidence?.profile==='spine-hybrid-v1'?{claims:draft.claims.map(c=>({...c,evidenceIds:[]}))}:{})};
+      return {text:JSON.stringify(answer),usage:{inputTokens:0,outputTokens:0,usd:0},accounting:{primary:{inputTokens:0,outputTokens:0,usd:0},auxiliary:{},unclassified:{},auxiliaryVisibility:'reported'}};
     }
     const topic=(prompt.match(/PROBLEM:\n([^\n]+)/)?.[1] || 'the technical question').slice(0,160);
     const peerSection=prompt.split('OTHER AGENTS LAST ROUND:\n')[1]?.split('\n\nROUND ')[0]??'';

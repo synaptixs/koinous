@@ -45,7 +45,7 @@ See [owning adapter guide](../knowledge/README.md) for the frozen contract and u
 | U0 Contract | 10% | Pinned runtime, versioned source/evidence contract and offline fixtures | Passed: 3/3 |
 | U1 Sources/snapshot | 20% | Review, implementation, verification, documentation | Passed: 4/4 |
 | U2 Spine hybrid-search consumer | 25% | Existing pinned Spine hybrid search + related docs; explicit consumer profile and honest limits; no Spine changes | Passed: C1–C5 (5/5); PR #28 opened |
-| U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | To do |
+| U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | Passed: 4/4; reviewed and delivered in PR #29 |
 | U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | To do |
 | U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | To do |
 
@@ -4151,3 +4151,92 @@ Final stdio proof: approved81-source snapshot4efe3fd,4 native reads,8 admitted
 items,1,996ms; exact offline replay, zero blocked guard attempts and zero models.
 U3/U4/U5 remain pending. Independent document-only retrieval and strict internal
 traversal caps remain unsupported. This delivery is a reviewed PR, not a merge.
+
+### U3 — grounded collaboration, offline verification passed (2026-12-02)
+
+PR28 merged at7e16ea0. New branch codex/ukg-u3-grounded-collaboration implements
+Synqo-only U3; Spine remains pinned3.74.1 and unmodified. Four equal checkpoints
+within the existing20% phase: inspect/design, implement, verify, document. First
+three passed, documentation/artifact handoff underway: UKG70%=55%+20%*3/4.
+Original product48.33% and P6 80% unchanged.
+
+The configured grounding bridge reads one explicit2.1 request through the fixed
+read-only worker, validates scope/hash/guarded provenance and pins a frozen copy.
+Every participant/stage receives the same bounded exact context, exclusions, native
+relationships and honest coverage. Grounded targeted version2 records snapshot/pack
+identity, claim/finding evidenceIds, evidenceRequests and draft/final reference
+checks. Invalid references stop without retry; unsupported facts remain flagged.
+No material finding retains the draft after2 calls; material findings permit one
+revision, preserving responses/dissent. Requests alone cannot count as an addressed
+fix. Full discussion retains its existing claim schema. Legacy targeted v1 unchanged.
+
+Initial full gate caught an eager optional-schema read breaking isolated SDK workers
+and missing-dependency preflight. Loading schemas only when UKG is used fixes the
+regression; OS access policies were not broadened. Final full npm gate passed728
+Node cases (727 passed,1 optional installed-case skip), typecheck,33 guest Python,
+17 legacy knowledge/1 installed skip and14 consumer/18 installed skips. Explicit
+pinned U3 suite21/21 and U2 compatibility32/32 passed. These are functional offline
+checks with fixture collaborators, not model quality/cost evidence.
+
+Measured pre-edit PKG typed callers: getEvidence10, composePrompt12, makeReport24,
+Engine.run37, runTargeted1, parseDraft2, parseDraftText5, parseTargetedReview3,
+parseRevision4, assessTargeted2, targetedPrompt4, targetedMarkdown2, SavedSessions.restore2;
+Engine58; changedFields2. Caller counts are floors; TypeScript untraced calls are
+not tracked. No query was truncated. getEvidence/restore each has1 associated doc;
+composePrompt/makeReport/Engine.run each2. Graph gaps report script/server module
+entrypoints despite covered dynamic functions; full API, isolated SDK, CLI, evaluation
+and saved-session checks pass. No exhaustive graph coverage is claimed.
+
+Exact pack/assessment is retained in events and existing JSON/Markdown reports;
+reopen needs no backend or provider. U4 still owns optional setup, citation navigation
+and polished export/history UI; U5 owns independent acceptance. See
+[owning knowledge guide](../knowledge/README.md#grounded-collaboration-u3).
+No models, provider login, dependency installation, commit, push or PR in this task.
+
+Final launcher review: demo:live forwards the three explicit knowledge paths only
+to its server step, never install/auth children. Real subprocess environment tests
+verify this boundary (runDemoCommand measured5 typed callers,0 docs; untraced TS
+calls not tracked; regression_gaps reports no uncovered callers). Final full gate
+was rerun after this source change and passed.
+
+U3 owning guide, raw impact, final logs and source/patch artifact handoff are complete.
+All four scoped U3 checkpoints passed; UKG75%=10%+20%+25%+20%. This is local
+implementation/offline completion, not a merge or independent quality acceptance.
+U4 UI/history/export experience and U5 independent acceptance remain pending.
+Changes remain uncommitted on codex/ukg-u3-grounded-collaboration for review.
+
+### U3 reviewed — final offline gate passed (2026-12-02)
+
+Review reproduced and corrected four defects with red/green cases: closed-schema
+lookup no longer accepts inherited constructor/__proto__/toString properties; the
+complete context including omissions respects a lower configured maxPromptChars;
+legacy v1 changedFields preserves the draft's original field order on reopen; the
+actual product MockAdapter returns grounded v2 with the supplied snapshot/pack
+identity and explicit empty references on its illustrative assumption. No source
+facts or quality results are fabricated by the deterministic mock.
+
+Final npm check passed: typecheck,732 Node cases (731 passed,1 explicit optional
+installed-case skip),33 guest Python,17 legacy knowledge/1 installed skip,14 consumer/
+18 installed skips. Explicit pinned3.74.1 U3 suite25/25 and U2 compatibility32/32
+passed. Four new cases failed before correction and pass after. Frozen2.0/2.1
+contract/schema/pin bytes unchanged; Spine checkouts untouched; zero model calls.
+
+Pre-review PKG measurement on the actual U3 working tree: knowledge-pack.validate
+5 typed callers/0 docs; knowledgePrompt7/0; changedFields2/0; MockAdapter.run1/3.
+No match list truncated. TypeScript untraced calls are not tracked; callers are a
+floor. regression_gaps reports server/script module entrypoints for knowledgePrompt;
+its dynamic API, evaluation, confined startup and saved-session paths passed the
+full offline gate. Other review targets report no uncovered callers. Original U3
+impact is recorded above; no exhaustive graph coverage is claimed.
+
+UKG75% unchanged. Review fixes and verification complete; commit/push/PR delivery
+underway. U4/U5 remain pending and this does not authorize any model run.
+
+#### U3 review/delivery closed — PR29 (2026-12-02)
+
+[PR #29](https://github.com/synaptixs/koinous/pull/29) is open against Synqo main
+after commit1781476 and push. Four review regressions corrected; final offline
+gates passed on the reviewed code. U3 implementation and its separate delivery task
+are complete; merge remains pending. UKG75% and original product/P6 unchanged.
+U4 UI/history/export experience and U5 independent acceptance remain pending.
+No Spine modifications or model calls.

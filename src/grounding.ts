@@ -4,10 +4,15 @@ import {createHash} from 'node:crypto';
 import type {Evidence} from './core.ts';
 import {readPublishedManifest,resolvePublishedEvidence,fetchPublishedEvidence} from './published-pkg.ts';
 import type {PublishedManifest} from './published-pkg.ts';
+import {configuredKnowledge} from './knowledge-client.ts';
 
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 export async function getEvidence(query='',signal?:AbortSignal):Promise<Evidence>{
  const env={...process.env};signal?.throwIfAborted();
+ if(['PYTHON','REGISTRY','REQUEST_FILE'].some(suffix=>env['SYNQO_KNOWLEDGE_'+suffix]!==undefined)){
+  if(env.MCP_SERVER_URL||env.PKG_MANIFEST_FILE||env.PKG_MANIFEST_SHA256||env.MCP_SNAPSHOT_ID||env.EVIDENCE_FILE)throw Error('Choose Unified Knowledge Graph or legacy configured evidence; no implicit precedence');
+  return configuredKnowledge(env,signal);
+ }
  const strict=!!(env.MCP_SERVER_URL||env.PKG_MANIFEST_FILE||env.PKG_MANIFEST_SHA256||env.MCP_SNAPSHOT_ID);
  if(strict){
    if(!env.PKG_MANIFEST_FILE||!env.PKG_MANIFEST_SHA256||!env.MCP_SNAPSHOT_ID)throw Error('Published PKG requires PKG_MANIFEST_FILE, PKG_MANIFEST_SHA256 and MCP_SNAPSHOT_ID; no unverified fallback');

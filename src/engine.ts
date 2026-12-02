@@ -1,3 +1,4 @@
+import {pinEvidence} from './knowledge-pack.ts';
 import {participantEffort} from './reasoning.ts';
 import {runTargeted} from './targeted-engine.ts';
 import type {AdapterFactory} from './targeted-engine.ts';
@@ -21,9 +22,9 @@ import {validateParticipants,providerFor} from './participants.ts';
 const MAX_USD=Number(process.env.MAX_SESSION_USD || '3');
 export class Engine extends EventEmitter {
   sessions=new Map<string,Session>();
-  private createAdapters: AdapterFactory; private outputDir: string; private researcher:typeof researchEvidence;
+  private createAdapters: AdapterFactory; private outputDir: string; private researcher:typeof researchEvidence; private grounder:typeof getEvidence;
   // The factory must return fresh instances: adapters may retain provider conversations.
-  constructor(createAdapters:AdapterFactory,outputDir:string,researcher:typeof researchEvidence=researchEvidence) {super();this.researcher=researcher;this.createAdapters=createAdapters;this.outputDir=outputDir;mkdirSync(outputDir,{recursive:true});}
+  constructor(createAdapters:AdapterFactory,outputDir:string,researcher:typeof researchEvidence=researchEvidence,grounder:typeof getEvidence=getEvidence) {super();this.grounder=grounder;this.researcher=researcher;this.createAdapters=createAdapters;this.outputDir=outputDir;mkdirSync(outputDir,{recursive:true});}
   create(prompt:string,maxRounds=3,selection?:Selection,options:{context?:unknown;grounding?:unknown;budget?:unknown;research?:unknown;workflowMode?:unknown;author?:unknown;checks?:unknown}={}):Session{
     const workflowMode=options.workflowMode??'discussion';
     if(workflowMode!=='discussion'&&workflowMode!=='targeted')throw Error('Unknown workflow mode');
@@ -75,7 +76,7 @@ export class Engine extends EventEmitter {
   cancel(s:Session){if(s.status==='running'||s.status==='created'){s.cancel.abort();this.emitEvent(s,'cancel.requested');}}
   async run(s:Session){
     if(this.sessions.get(s.id)!==s || s.status!=='created')throw new Error('Session can only run once on its owning engine');
-    if(s.workflowMode==='targeted')return runTargeted(s,this.createAdapters,this.emitEvent.bind(this),this.outputDir,this.researcher);
+    if(s.workflowMode==='targeted')return runTargeted(s,this.createAdapters,this.emitEvent.bind(this),this.outputDir,this.researcher,this.grounder);
     s.status='running'; this.emitEvent(s,'session.started');
     let adapters:Adapter[]=[];
     let ledger:BudgetLedger|undefined=new BudgetLedger(s.budgetPolicy!);
@@ -96,12 +97,13 @@ export class Engine extends EventEmitter {
       const timeouts = new Map(adapters.map(a => [a.id, callTimeoutMs(providerFor(a.id))]));
       if(s.research){
         this.emitEvent(s,'research.started',{query:s.research.query,mode:s.research.mode});
-        s.evidence=await this.researcher(s.research,s.cancel.signal);
-        this.emitEvent(s,'research.completed',{query:s.research.query,mode:s.research.mode,scope:s.evidence.research?.scope,coverage:s.evidence.research?.coverage,providers:s.evidence.research?.providers,snapshotId:s.evidence.snapshotId,sha256:s.evidence.hash,sources:s.evidence.items});
+        pinEvidence(s,await this.researcher(s.research,s.cancel.signal));
+        this.emitEvent(s,'research.completed',{query:s.research.query,mode:s.research.mode,scope:s.evidence!.research?.scope,coverage:s.evidence!.research?.coverage,providers:s.evidence!.research?.providers,snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,sources:s.evidence!.items});
         this.emitEvent(s,'evidence.snapshot',{evidence:s.evidence});
       }else if(s.grounding==='configured'){
-        s.evidence=await getEvidence(s.prompt,s.cancel.signal);
-        this.emitEvent(s,'grounding.pinned',{snapshotId:s.evidence.snapshotId,sha256:s.evidence.hash,source:s.evidence.source,itemCount:s.evidence.items.length,publication:s.evidence.publication??null});
+        pinEvidence(s,await this.grounder(s.prompt,s.cancel.signal));
+        this.emitEvent(s,'grounding.pinned',{snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,source:s.evidence!.source,itemCount:s.evidence!.items.length,publication:s.evidence!.publication??null});
+        this.emitEvent(s,'evidence.snapshot',{evidence:s.evidence});
       }else this.emitEvent(s,'grounding.skipped',{reason:'Idea-only discussion; external grounding is opt-in'});
       for(const adapter of adapters)if(adapter.prepare){
         this.emitEvent(s,'runtime.preparing',{agent:adapter.id});

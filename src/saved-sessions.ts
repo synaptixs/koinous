@@ -1,3 +1,4 @@
+import {pinEvidence} from './knowledge-pack.ts';
 import {assessTargeted} from './targeted-review.ts';
 import {researchRequest} from './research.ts';
 import {PARTICIPANTS} from './participants.ts';
@@ -86,7 +87,10 @@ export class SavedSessions {
    if(snapshots.length){
     const e=snapshots[0].evidence as Session['evidence'];
     requireValue(e&&typeof e.snapshotId==='string'&&typeof e.hash==='string'&&['file','mcp','web'].includes(e.source)&&Array.isArray(e.items)&&e.items.every(i=>i&&typeof i.id==='string'&&typeof i.uri==='string'&&typeof i.text==='string'));
-    restored.evidence=e;
+    if(e.knowledge){
+     requireValue(grounding&&grounding.snapshotId===e.snapshotId&&grounding.sha256===e.hash);
+     pinEvidence(restored,e);
+    }else restored.evidence=e;
    }
   }
   if(restored.workflowMode==='targeted'){

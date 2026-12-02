@@ -12,7 +12,7 @@ manifest pins the extraction/parser fingerprint used to create the snapshot; rep
 uses its saved facts without re-extracting under a different parser environment. An ambient older CLI is never substituted.
 The frozen [contract](CONTRACT.md), [schema](knowledge-contract.schema.json) and
 [runtime profile](runtime-pin.json) remain the original U0 bytes; their U0 deployment
-status describes the freeze date. This guide describes the implemented U1 worker.
+status describes the freeze date. This guide describes the U1 snapshot worker, U2 search consumer and U3 collaboration bridge.
 
 ## Optional runtime setup
 
@@ -127,7 +127,8 @@ retains documentation nodes that have no symbol binding.
 **U2 is implemented as an opt-in2.1 consumer.** It calls the existing pinned Spine
 MCP knowledge server; it does not change Spine or implement a ranker. The strict2.0
 refusal above remains unchanged. The hybrid profile is a local backend/CLI capability;
-web configuration and discussion wiring remain U3/U4 work. See the profile below.
+U3 wires it into collaboration through explicit server configuration; the optional
+web setup and citation navigation remain U4. See the profile below.
 
 `knowledge.resolve` replays only exact items from explicitly registered saved packs;
 it does not search, rebuild or query the current checkout. A registry pack entry is
@@ -240,8 +241,8 @@ returned packs from memory without querying Spine. To reopen after restarting,
 explicitly save only the emitted `pack` as a registered snapshot-relative artifact
 and add its exact file SHA-256 to the existing registry `packs` list. Loader validates
 its version, scope, excerpts, relationships and canonical hash. Old v1 and2.0 packs
-retain their original validation; a2.1 pack is never returned as2.0 evidence. Full
-app saved-session/export UI integration is still U4.
+retain their original validation; a2.1 pack is never returned as2.0 evidence. The U3 collaboration bridge below preserves packs in app events and basic reports;
+U4 still owns the knowledge setup, citation navigation and polished export UI.
 
 Installed-runtime acceptance (existing runtime only; no downloads/models):
 
@@ -253,3 +254,104 @@ The normal `npm run check` includes the stdlib consumer cases and explicitly ski
 installed-runtime cases. The opt-in suite exercises actual MCP transport, related
 docs/context tools, reproducible packs, process-group cancellation and old-profile
 compatibility. These are functional checks, not recommendation-quality evidence.
+
+## Grounded collaboration (U3)
+
+The existing `grounding: "configured"` session option can now load one guarded2.1
+pack for the entire collaboration. Idea-only input stays the default. This is a
+trusted-workstation server configuration; the UI knowledge picker is U4. No browser
+request can supply executable, registry, source-root or tool paths.
+
+Set these three absolute paths in the app server environment (the live-demo launcher
+forwards them only to its server step, never install/auth children):
+
+```sh
+export SYNQO_KNOWLEDGE_PYTHON=/absolute/path/to/pinned-env/bin/python
+export SYNQO_KNOWLEDGE_REGISTRY=/absolute/path/to/approved-registry.json
+export SYNQO_KNOWLEDGE_REQUEST_FILE=/absolute/path/to/retrieval-params.json
+```
+
+The request file contains exactly the `knowledge.retrieve` **params** object shown
+above: explicit2.1/profile, registered scope, query/purpose, all selected source IDs,
+semantic=none, limits and context tools. Its query is explicit configuration, not
+auto-generated from private source text. Use a query appropriate to the discussion.
+Do not combine these settings with EVIDENCE_FILE or published-PKG/MCP settings: mixed
+configuration refuses rather than choosing precedence or falling back. Changing the
+file only affects future discussions. The whole file is read once per session.
+
+The fixed worker verifies the pinned3.74.1 runtime and registered source scope, then
+performs one U2 retrieval. The app validates the shared schema, canonical pack hash,
+backend identity, excerpt hashes, request scope/limits and guard audit. No credentials
+are forwarded to the worker. Missing config/dependencies, empty context, invalid
+provenance, timeout or cancellation stop before provider preparation/dispatch.
+The worker uses a15-second outer timeout (U2 retrieval remains at most10 seconds);
+cancellation waits for local worker cleanup. No installation, login or model call
+is part of retrieval. Knowledge resources load lazily so ordinary/isolated SDK
+workers do not need access to the optional knowledge directory.
+
+A detached deep copy of the full pack is frozen on the session and recorded before
+dispatch. Every stage receives identical canonical context: exact excerpt IDs/text,
+source hashes/locators, scope hash, native relationships, coverage, counts and
+omissions. This projection plus complete omissions must fit the configured
+maxPromptChars limit (at most18,000 UTF-16 units);
+overflow refuses without clipping. Manifest/pack identities and the complete selected
+source list remain in the saved full pack. Neither model can expand scope or retrieve
+new evidence mid-discussion.
+
+### Targeted output version2
+
+With a knowledge pack, each draft/revised draft contains the existing recommendation,
+rationale, claims, risks and nextSteps plus:
+
+```json
+{
+  "version": 2,
+  "knowledge": {"snapshotId": "ukg:<snapshot hash>", "packSha256": "<pack hash>"},
+  "evidenceRequests": ["Provide a reproducer comparing dirty input A and B."]
+}
+```
+
+Every claim additionally requires `evidenceIds` (zero to five unique supplied IDs).
+A review has the same version/knowledge/evidenceRequests envelope around summary
+and findings; every finding also requires evidenceIds. There are at most three
+specific evidenceRequests, each up to300 UTF-16 units. Existing draft/review/revision
+response-size limits remain6,000/7,000/9,000 units. Parsers reject wrong pack/snapshot,
+unknown/duplicate references, unknown fields and schema downgrades without repair.
+
+The assessment is version2 and records draft/final claim checks, finding citations,
+missing evidence requests, responses and substantive changed fields. Facts without
+references are unsupported. Resolving a reference means its saved excerpt is
+available; it does not establish entailment, correctness, intent or root cause.
+Findings without references are explicitly unreferenced. Assumptions/proposals do
+not become established facts because they carry citations. Coverage remains partial;
+associated-document retrieval is not independent prose-only search.
+
+No material non-style findings: retain the exact draft after two calls. Material
+findings: one author revision, with addressed/rejected/unresolved responses. Changing
+only evidenceRequests cannot claim a finding was addressed. Requests for missing
+evidence do not cause retrieval or additional calls. Original responses and rejected
+or unresolved findings stay recorded; no automatic judge or synthesis call is added.
+
+Legacy ungrounded, research and published-PKG targeted outputs remain version1 with
+their original strict shapes; absent historical citations are not inferred. Full
+discussion reuses its existing final-claim schema against the same frozen pack.
+Earlier prose is not exhaustively extracted or fact-checked.
+
+The full pack and recorded assessment reopen from existing saved sessions and JSON/
+Markdown reports without the worker, source checkout, registry, provider credentials
+or network. Saved pack hashes/excerpts and the canonical targeted assessment are
+checked; this is local integrity checking, not cryptographic authorship attestation.
+Dedicated knowledge setup/citation navigation and polished exports remain U4.
+
+Offline acceptance:
+
+```sh
+node --experimental-strip-types --test tests/knowledge-collaboration.test.ts
+SYNQO_KNOWLEDGE_TEST_PYTHON=/absolute/path/to/pinned-env/bin/python node --experimental-strip-types --test tests/knowledge-collaboration.test.ts
+npm run check
+```
+
+The opt-in test builds an isolated synthetic source/doc snapshot and exercises the
+actual pinned worker through draft/review/conditional revision using offline adapter
+responses. No provider authentication, inference or recommendation-quality evaluation
+is performed. The normal gate explicitly skips only this optional installed case.
