@@ -1,0 +1,2 @@
+# Optional offline UKG worker; explicit installation only. No semantic/model extra.
+synaptixs-spine[typescript]==3.74.1

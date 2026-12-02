@@ -1,0 +1,35 @@
+{
+  "jsonrpc": "2.0",
+  "id": "d1",
+  "result": {
+    "contractVersion": "2.0.0",
+    "kind": "capabilities",
+    "backend": {
+      "distribution": "synaptixs-spine",
+      "version": "3.74.1",
+      "knowledgeFingerprint": "87a9637c1c129c45162bed0a8af254e1afb1b895ed6a3c6f312c85d61f1539a1"
+    },
+    "adapter": {
+      "name": "synqo-spine-adapter",
+      "version": "0.1.0-fixture"
+    },
+    "readOnly": true,
+    "modelPolicy": "none",
+    "pythonVersion": "3.12.7",
+    "capabilities": {
+      "codeSearch": true,
+      "associatedDocuments": true,
+      "independentDocuments": true,
+      "boundedTraversal": true,
+      "scopedSnapshot": true,
+      "exactProvenance": true
+    },
+    "hardLimits": {
+      "maxTopK": 20,
+      "maxHops": 2,
+      "maxVisited": 100,
+      "deadlineMs": 10000,
+      "maxPromptChars": 18000
+    }
+  }
+}

@@ -1,0 +1,56 @@
+"""Explicit local UKG CLI. No installation, login, research or inference commands."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+import subprocess
+
+# Fixed trusted module directory also works with Python -I (no ambient PYTHONPATH).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from backend import SpineBackend
+from build import build_snapshot
+from contract import KnowledgeError, canonical
+from worker import Adapter, serve
+
+
+def main():
+    parser = argparse.ArgumentParser(description='synqo read-only knowledge adapter (Spine3.74.1; no models)')
+    commands = parser.add_subparsers(dest='command', required=True)
+    build = commands.add_parser('build', help='Create a new snapshot from committed Git objects, outside request processing')
+    build.add_argument('--repo', type=Path, required=True)
+    build.add_argument('--commit', required=True, help='Exact full commit SHA; no implicit HEAD')
+    build.add_argument('--output', type=Path, required=True, help='New snapshot directory outside the source repo')
+    build.add_argument('--project', required=True)
+    build.add_argument('--repository', required=True)
+    build.add_argument('--doc', action='append', default=None, help='Explicit repository Markdown/text path; repeat to replace default docs')
+    worker = commands.add_parser('serve', help='Serve only registered immutable snapshots over stdio')
+    worker.add_argument('--registry', type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        backend = SpineBackend()
+        if args.command == 'build':
+            repo, output = args.repo.resolve(), args.output.absolute()
+            if output.resolve().is_relative_to(repo):
+                raise KnowledgeError('SCOPE_DENIED')
+            result = build_snapshot(repo, args.commit, output, args.project, args.repository, backend, args.doc)
+            # This is ready to save as an operator-owned registry entry, not auto-registration.
+            result['packs'] = []
+            sys.stdout.buffer.write(canonical(result) + b'\n')
+        else:
+            serve(Adapter(args.registry.absolute(), backend))
+        return 0
+    except KnowledgeError as exc:
+        print('Knowledge operation refused: ' + exc.code, file=sys.stderr)
+        return 2
+    except subprocess.TimeoutExpired:
+        print('Knowledge operation refused: TIMEOUT', file=sys.stderr)
+        return 2
+    except (OSError, ValueError, TimeoutError):
+        print('Knowledge operation refused: INVALID_REQUEST', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

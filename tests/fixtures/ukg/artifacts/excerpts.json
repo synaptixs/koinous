@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "evidenceId": "ev_persist",
+      "nativeEntityId": "py:billing.persist",
+      "sourceId": "src_billing",
+      "entityKind": "code",
+      "locator": {
+        "kind": "lines",
+        "startLine": 1,
+        "endLine": 4,
+        "anchor": ""
+      },
+      "text": "def persist(record, path):\n    \"\"\"Append one row to the accounting ledger.\"\"\"\n    audit_record(record)\n    return record\n",
+      "textSha256": "ccf8ede9bda3a709181bc8e82bf58a9140c8bcc2d0fa94fb6ff53bd42e23dfee",
+      "sourceContentSha256": "87130dfdf96c640e8ea914e8587c1b1e63ed7fd00a122d5f1630f3ef54508b96"
+    }
+  ]
+}

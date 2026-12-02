@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "projectId": "project_fixture",
+  "repository": {
+    "repositoryId": "repo_fixture",
+    "commitSha": "0434d2ee03feee30f0628fe2e728d84d7a4d7325",
+    "clean": true
+  },
+  "backend": {
+    "distribution": "synaptixs-spine",
+    "version": "3.74.1",
+    "knowledgeFingerprint": "87a9637c1c129c45162bed0a8af254e1afb1b895ed6a3c6f312c85d61f1539a1"
+  },
+  "scopeHash": "43bebacc85383dc2f17bfce8977fe52aaef7b0c6c69af5ee0694b3d1f2f8fa9b",
+  "sources": [
+    {
+      "sourceId": "src_billing",
+      "kind": "code",
+      "rootId": "fixture_root",
+      "path": "billing.py",
+      "revision": {
+        "kind": "git",
+        "id": "0434d2ee03feee30f0628fe2e728d84d7a4d7325"
+      },
+      "contentSha256": "87130dfdf96c640e8ea914e8587c1b1e63ed7fd00a122d5f1630f3ef54508b96",
+      "language": "python",
+      "format": "code",
+      "required": true
+    },
+    {
+      "sourceId": "src_guide",
+      "kind": "document",
+      "rootId": "fixture_root",
+      "path": "GUIDE.md",
+      "revision": {
+        "kind": "content",
+        "id": "7193a952aa0e586abae26f098c117fb152ebe4a0f105e3c2defaaefd3a32dfe1"
+      },
+      "contentSha256": "7193a952aa0e586abae26f098c117fb152ebe4a0f105e3c2defaaefd3a32dfe1",
+      "language": "",
+      "format": "markdown",
+      "required": true
+    },
+    {
+      "sourceId": "src_test",
+      "kind": "code",
+      "rootId": "fixture_root",
+      "path": "tests/test_billing.py",
+      "revision": {
+        "kind": "git",
+        "id": "0434d2ee03feee30f0628fe2e728d84d7a4d7325"
+      },
+      "contentSha256": "161fa7543467ebffc3842b345683d85284663c8d1502788e9de7b3ae3477cfb9",
+      "language": "python",
+      "format": "code",
+      "required": true
+    }
+  ],
+  "graph": {
+    "format": "spine.native-facts",
+    "formatVersion": 5,
+    "artifact": {
+      "handle": "artifacts/native-facts.json",
+      "sha256": "49c237e15ae69f711759b8fe46291dc9cf365c70ed0e3ff735a6e0966814b562",
+      "bytes": 3257
+    }
+  },
+  "excerpts": {
+    "handle": "artifacts/excerpts.json",
+    "sha256": "dfdf4e3883f6d7a1f4e9efd3da21a59ed54543bee1745287c7c7476758925c34",
+    "bytes": 627
+  },
+  "indexes": {
+    "sourceSetSha256": "f9a68af3c09be04792ac944f23b2f86ebfe79091e882cd6523f918e2351513a6",
+    "graphSha256": "49c237e15ae69f711759b8fe46291dc9cf365c70ed0e3ff735a6e0966814b562",
+    "extractorFingerprint": "87a9637c1c129c45162bed0a8af254e1afb1b895ed6a3c6f312c85d61f1539a1",
+    "rankingConfig": {
+      "recipe": "B",
+      "recipeVersion": 1,
+      "bm25K1Milli": 1200,
+      "bm25BMilli": 750,
+      "rrfK": 60,
+      "nameWeight": 1,
+      "pool": 200,
+      "seeds": 20,
+      "restartPermille": 150,
+      "iterations": 30
+    }
+  },
+  "completeness": "complete",
+  "trust": "local-content-pinned"
+}

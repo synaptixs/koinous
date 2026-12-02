@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": "q2",
+  "error": {
+    "code": -32000,
+    "message": "Independent document retrieval is unavailable in this backend profile.",
+    "data": {
+      "contractVersion": "2.0.0",
+      "code": "UNSUPPORTED_CAPABILITY",
+      "retriable": false,
+      "modelsCalled": 0
+    }
+  }
+}

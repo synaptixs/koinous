@@ -29,3 +29,29 @@ test('native startup is bounded and cancellation/shutdown never enable inference
  const f=fixture(t),workers=new SDKWorkers(),controller=new AbortController();const pending=workers.inspectNative(f.profile('claude'),controller.signal),failed=assert.rejects(pending,/failed/);controller.abort();await failed;
  await assert.rejects(workers.inspectNative(f.profile('codex'),new AbortController().signal,1),/failed/);await assert.rejects(workers.run(f.profile('codex'),'never send'),/disabled/);await workers.shutdown();await assert.rejects(workers.inspectNative(f.profile('claude'),new AbortController().signal),/unavailable/);
 });
+
+test('valid cold startup can use more than two seconds within the shared native budget',async t=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-native-cold-')));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const cli=join(root,'cli'),calls=join(root,'calls.jsonl');
+ writeFileSync(cli,`#!${process.execPath}
+const fs=require('node:fs'),args=process.argv.slice(2);
+if(process.env.KOINOUS_ENABLE_INFERENCE!=='0'||process.env.GROK_BUILD_ENABLE_INFERENCE!=='0')process.exit(12);
+fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify(args)+'\\n');
+setTimeout(()=>console.log(args[0]==='--version'?'codex-cli 0.166.0':'Usage: codex exec [OPTIONS]'),args[0]==='--version'?2100:0);
+`,{mode:0o700});
+ const result=await nativeCLICompatibility('codex',cli);
+ assert.equal(result.versionCommandPassed,true);assert.equal(result.helpCommandPassed,true);
+ assert.deepEqual(readFileSync(calls,'utf8').trim().split('\n').map(line=>JSON.parse(line)),[['--version'],['exec','--help']]);
+});
+
+test('version and help share one startup budget and never retry after exhaustion',async t=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-native-budget-')));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const cli=join(root,'cli'),calls=join(root,'calls.jsonl');
+ writeFileSync(cli,`#!${process.execPath}
+const fs=require('node:fs'),args=process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify(args)+'\\n');
+setTimeout(()=>console.log(args[0]==='--version'?'codex-cli 0.166.0':'Usage: codex exec [OPTIONS]'),2500);
+`,{mode:0o700});
+ await assert.rejects(nativeCLICompatibility('codex',cli),/timed out/);
+ assert.deepEqual(readFileSync(calls,'utf8').trim().split('\n').map(line=>JSON.parse(line)),[['--version'],['exec','--help']]);
+});

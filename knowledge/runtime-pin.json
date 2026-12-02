@@ -1,0 +1,38 @@
+{
+  "contractVersion": "2.0.0",
+  "status": "frozen-design-not-deployed",
+  "transport": "local-stdio-jsonrpc-2.0",
+  "adapterImplementation": "U1-not-built",
+  "requirement": "synaptixs-spine==3.74.1",
+  "backend": {
+    "distribution": "synaptixs-spine",
+    "version": "3.74.1",
+    "knowledgeFingerprint": "87a9637c1c129c45162bed0a8af254e1afb1b895ed6a3c6f312c85d61f1539a1"
+  },
+  "referenceSourceCommit": "409e8faa5ca7f81844c7dd185720891b6e716913",
+  "knowledgeModulesSha256": {
+    "pkg/hybrid.py": "fb56f7c029ee0cef5d4a177a91dfe289c6e0752cef54864a77e9423dfbda3396",
+    "pkg/bm25.py": "df7f25421fe46e8d1aff9d25a4eb0f21265bd8a1717519d1f98b308615c06842",
+    "pkg/symbol_text.py": "1cd4dd7c93f667dbd2deb3c62455d233b0575e4c16b2a1db0a9a592579c16574",
+    "pkg/embed.py": "91967d0efb04744c9cb0f7f52f3d8bf5a85c599416eacfcb85e6a46fc643af8f",
+    "pkg/persistence.py": "ca0060f1640edd5227f1c28c177bc422bf84bb51e3f372471e219820a7a5020b",
+    "pkg/doc_source.py": "99b908c7dadcc30daf86b977d18a5b40c985eeb6342d4157a5c1e837d5230c0e",
+    "pkg/doc_link.py": "65b7065ada329b9c6c8b27fee3a252d7096484522db790cc10cfb30a51588ab7",
+    "pkg/facts.py": "8041a7817a998f7a3775d078d8c8016089cc1857bad40c66389fe7eef3564bc0",
+    "pkg/store.py": "77f1cc041ed3a7122e74916eb9b38a780c52cf84cb445aab7e69ecebd1f9a0cd"
+  },
+  "nativeFactsFormatVersion": 5,
+  "readOnly": true,
+  "modelPolicy": "none",
+  "requiredEnvironment": {
+    "SPINE_EMBED_MODEL": "none"
+  },
+  "defaultLimits": {
+    "topK": 8,
+    "maxHops": 2,
+    "maxVisited": 100,
+    "deadlineMs": 10000,
+    "maxPromptChars": 18000
+  },
+  "modelCallsPermitted": false
+}
