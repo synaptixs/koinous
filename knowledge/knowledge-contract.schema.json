@@ -1,0 +1,1468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:synqo:knowledge:2.0.0",
+  "title": "synqo Knowledge Contract 2.0.0",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/DescribeRequest"
+    },
+    {
+      "$ref": "#/$defs/SnapshotRequest"
+    },
+    {
+      "$ref": "#/$defs/RetrieveRequest"
+    },
+    {
+      "$ref": "#/$defs/ResolveRequest"
+    },
+    {
+      "$ref": "#/$defs/DescribeResponse"
+    },
+    {
+      "$ref": "#/$defs/SnapshotResponse"
+    },
+    {
+      "$ref": "#/$defs/RetrieveResponse"
+    },
+    {
+      "$ref": "#/$defs/ResolveResponse"
+    },
+    {
+      "$ref": "#/$defs/ErrorResponse"
+    }
+  ],
+  "$defs": {
+    "Backend": {
+      "type": "object",
+      "properties": {
+        "distribution": {
+          "const": "synaptixs-spine"
+        },
+        "version": {
+          "const": "3.74.1"
+        },
+        "knowledgeFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "distribution",
+        "version",
+        "knowledgeFingerprint"
+      ],
+      "additionalProperties": false
+    },
+    "Limits": {
+      "type": "object",
+      "properties": {
+        "topK": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "maxHops": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "maxVisited": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "deadlineMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "maxPromptChars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18000
+        }
+      },
+      "required": [
+        "topK",
+        "maxHops",
+        "maxVisited",
+        "deadlineMs",
+        "maxPromptChars"
+      ],
+      "additionalProperties": false
+    },
+    "Capabilities": {
+      "type": "object",
+      "properties": {
+        "codeSearch": {
+          "type": "boolean"
+        },
+        "associatedDocuments": {
+          "type": "boolean"
+        },
+        "independentDocuments": {
+          "type": "boolean"
+        },
+        "boundedTraversal": {
+          "type": "boolean"
+        },
+        "scopedSnapshot": {
+          "type": "boolean"
+        },
+        "exactProvenance": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "codeSearch",
+        "associatedDocuments",
+        "independentDocuments",
+        "boundedTraversal",
+        "scopedSnapshot",
+        "exactProvenance"
+      ],
+      "additionalProperties": false
+    },
+    "Revision": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "git",
+            "content"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Source": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "kind": {
+          "enum": [
+            "code",
+            "document"
+          ]
+        },
+        "rootId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\x00-\\x1f]+$"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "format": {
+          "enum": [
+            "code",
+            "markdown",
+            "text"
+          ]
+        },
+        "required": {
+          "const": true
+        }
+      },
+      "required": [
+        "sourceId",
+        "kind",
+        "rootId",
+        "path",
+        "revision",
+        "contentSha256",
+        "language",
+        "format",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "Artifact": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\x00-\\x1f]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134217728
+        }
+      },
+      "required": [
+        "handle",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false
+    },
+    "RankingConfig": {
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "const": "B"
+        },
+        "recipeVersion": {
+          "const": 1
+        },
+        "bm25K1Milli": {
+          "const": 1200
+        },
+        "bm25BMilli": {
+          "const": 750
+        },
+        "rrfK": {
+          "const": 60
+        },
+        "nameWeight": {
+          "const": 1
+        },
+        "pool": {
+          "const": 200
+        },
+        "seeds": {
+          "const": 20
+        },
+        "restartPermille": {
+          "const": 150
+        },
+        "iterations": {
+          "const": 30
+        }
+      },
+      "required": [
+        "recipe",
+        "recipeVersion",
+        "bm25K1Milli",
+        "bm25BMilli",
+        "rrfK",
+        "nameWeight",
+        "pool",
+        "seeds",
+        "restartPermille",
+        "iterations"
+      ],
+      "additionalProperties": false
+    },
+    "Manifest": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "repository": {
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "commitSha": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "clean": {
+              "const": true
+            }
+          },
+          "required": [
+            "repositoryId",
+            "commitSha",
+            "clean"
+          ],
+          "additionalProperties": false
+        },
+        "backend": {
+          "$ref": "#/$defs/Backend"
+        },
+        "scopeHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "minItems": 1,
+          "maxItems": 10000
+        },
+        "graph": {
+          "type": "object",
+          "properties": {
+            "format": {
+              "const": "spine.native-facts"
+            },
+            "formatVersion": {
+              "const": 5
+            },
+            "artifact": {
+              "$ref": "#/$defs/Artifact"
+            }
+          },
+          "required": [
+            "format",
+            "formatVersion",
+            "artifact"
+          ],
+          "additionalProperties": false
+        },
+        "excerpts": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "indexes": {
+          "type": "object",
+          "properties": {
+            "sourceSetSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "graphSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "extractorFingerprint": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "rankingConfig": {
+              "$ref": "#/$defs/RankingConfig"
+            }
+          },
+          "required": [
+            "sourceSetSha256",
+            "graphSha256",
+            "extractorFingerprint",
+            "rankingConfig"
+          ],
+          "additionalProperties": false
+        },
+        "completeness": {
+          "const": "complete"
+        },
+        "trust": {
+          "const": "local-content-pinned"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "repository",
+        "backend",
+        "scopeHash",
+        "sources",
+        "graph",
+        "excerpts",
+        "indexes",
+        "completeness",
+        "trust"
+      ],
+      "additionalProperties": false
+    },
+    "Locator": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "lines",
+            "section"
+          ]
+        },
+        "startLine": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "endLine": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "anchor": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        }
+      },
+      "required": [
+        "kind",
+        "startLine",
+        "endLine",
+        "anchor"
+      ],
+      "additionalProperties": false
+    },
+    "EvidenceItem": {
+      "type": "object",
+      "properties": {
+        "evidenceId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "nativeEntityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "sourceId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "entityKind": {
+          "enum": [
+            "code",
+            "document"
+          ]
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "textSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sourceContentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "evidenceId",
+        "nativeEntityId",
+        "sourceId",
+        "entityKind",
+        "locator",
+        "text",
+        "textSha256",
+        "sourceContentSha256"
+      ],
+      "additionalProperties": false
+    },
+    "PathHop": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "edgeKind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "sourceId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "edgeKind",
+        "sourceId",
+        "line"
+      ],
+      "additionalProperties": false
+    },
+    "PathTrace": {
+      "type": "object",
+      "properties": {
+        "startEntityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "endEntityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "hops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+              },
+              "edgeKind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+              },
+              "sourceId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "direction": {
+                "enum": [
+                  "forward",
+                  "reverse"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "edgeKind",
+              "sourceId",
+              "line",
+              "direction"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "startEntityId",
+        "endEntityId",
+        "hops"
+      ],
+      "additionalProperties": false
+    },
+    "Coverage": {
+      "type": "object",
+      "properties": {
+        "sourcesComplete": {
+          "type": "boolean"
+        },
+        "expansionComplete": {
+          "type": "boolean"
+        },
+        "missingSourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "minItems": 0,
+          "maxItems": 10000,
+          "uniqueItems": true
+        },
+        "unsupportedLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "unresolvedCalls": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unresolvedNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        }
+      },
+      "required": [
+        "sourcesComplete",
+        "expansionComplete",
+        "missingSourceIds",
+        "unsupportedLanguages",
+        "unresolvedCalls",
+        "unresolvedNote"
+      ],
+      "additionalProperties": false
+    },
+    "ResultCounts": {
+      "type": "object",
+      "properties": {
+        "visited": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "returned": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "totalKnown": {
+          "type": "boolean"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "truncated": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limitReached": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visited",
+        "returned",
+        "totalKnown",
+        "total",
+        "truncated",
+        "limitReached"
+      ],
+      "additionalProperties": false
+    },
+    "Pack": {
+      "type": "object",
+      "properties": {
+        "contractVersion": {
+          "const": "2.0.0"
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "snapshotId": {
+          "type": "string",
+          "pattern": "^ukg:[a-f0-9]{64}$"
+        },
+        "manifestSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scopeHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selectedSourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "minItems": 1,
+          "maxItems": 10000,
+          "uniqueItems": true
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+        },
+        "purpose": {
+          "enum": [
+            "idea",
+            "enhancement",
+            "gap",
+            "issue"
+          ]
+        },
+        "backend": {
+          "$ref": "#/$defs/Backend"
+        },
+        "ranking": {
+          "type": "object",
+          "properties": {
+            "legsUsed": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "name",
+                  "content",
+                  "graph"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "semantic": {
+              "const": "none"
+            },
+            "config": {
+              "$ref": "#/$defs/RankingConfig"
+            }
+          },
+          "required": [
+            "legsUsed",
+            "semantic",
+            "config"
+          ],
+          "additionalProperties": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
+          },
+          "minItems": 1,
+          "maxItems": 20
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathTrace"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "counts": {
+          "$ref": "#/$defs/ResultCounts"
+        },
+        "readyForDiscussion": {
+          "type": "boolean"
+        },
+        "packSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "projectId",
+        "snapshotId",
+        "manifestSha256",
+        "scopeHash",
+        "selectedSourceIds",
+        "query",
+        "purpose",
+        "backend",
+        "ranking",
+        "items",
+        "paths",
+        "coverage",
+        "limits",
+        "counts",
+        "readyForDiscussion",
+        "packSha256"
+      ],
+      "additionalProperties": false
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "contractVersion": {
+          "const": "2.0.0"
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "snapshotId": {
+          "type": "string",
+          "pattern": "^ukg:[a-f0-9]{64}$"
+        },
+        "manifestSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scopeHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "projectId",
+        "snapshotId",
+        "manifestSha256",
+        "scopeHash"
+      ],
+      "additionalProperties": false
+    },
+    "DescribeRequest": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "method": {
+          "const": "knowledge.describe"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            }
+          },
+          "required": [
+            "contractVersion"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "SnapshotRequest": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "method": {
+          "const": "knowledge.snapshot"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "projectId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "snapshotId": {
+              "type": "string",
+              "pattern": "^ukg:[a-f0-9]{64}$"
+            },
+            "manifestSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "scopeHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "contractVersion",
+            "projectId",
+            "snapshotId",
+            "manifestSha256",
+            "scopeHash"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "RetrieveRequest": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "method": {
+          "const": "knowledge.retrieve"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "projectId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "snapshotId": {
+              "type": "string",
+              "pattern": "^ukg:[a-f0-9]{64}$"
+            },
+            "manifestSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "scopeHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "sourceIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "minItems": 1,
+              "maxItems": 10000,
+              "uniqueItems": true
+            },
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000,
+              "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+            },
+            "purpose": {
+              "enum": [
+                "idea",
+                "enhancement",
+                "gap",
+                "issue"
+              ]
+            },
+            "semantic": {
+              "const": "none"
+            },
+            "limits": {
+              "$ref": "#/$defs/Limits"
+            }
+          },
+          "required": [
+            "contractVersion",
+            "projectId",
+            "snapshotId",
+            "manifestSha256",
+            "scopeHash",
+            "sourceIds",
+            "query",
+            "purpose",
+            "semantic",
+            "limits"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ResolveRequest": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "method": {
+          "const": "knowledge.resolve"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "projectId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "snapshotId": {
+              "type": "string",
+              "pattern": "^ukg:[a-f0-9]{64}$"
+            },
+            "manifestSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "scopeHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "packSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "evidenceIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "contractVersion",
+            "projectId",
+            "snapshotId",
+            "manifestSha256",
+            "scopeHash",
+            "packSha256",
+            "evidenceIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "DescribeResponse": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "kind": {
+              "const": "capabilities"
+            },
+            "backend": {
+              "$ref": "#/$defs/Backend"
+            },
+            "adapter": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "synqo-spine-adapter"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+                }
+              },
+              "required": [
+                "name",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "readOnly": {
+              "const": true
+            },
+            "modelPolicy": {
+              "const": "none"
+            },
+            "pythonVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+            },
+            "capabilities": {
+              "$ref": "#/$defs/Capabilities"
+            },
+            "hardLimits": {
+              "type": "object",
+              "properties": {
+                "maxTopK": {
+                  "const": 20
+                },
+                "maxHops": {
+                  "const": 2
+                },
+                "maxVisited": {
+                  "const": 100
+                },
+                "deadlineMs": {
+                  "const": 10000
+                },
+                "maxPromptChars": {
+                  "const": 18000
+                }
+              },
+              "required": [
+                "maxTopK",
+                "maxHops",
+                "maxVisited",
+                "deadlineMs",
+                "maxPromptChars"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "contractVersion",
+            "kind",
+            "backend",
+            "adapter",
+            "readOnly",
+            "modelPolicy",
+            "pythonVersion",
+            "capabilities",
+            "hardLimits"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "SnapshotResponse": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "kind": {
+              "const": "snapshot"
+            },
+            "manifest": {
+              "$ref": "#/$defs/Manifest"
+            },
+            "manifestSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "snapshotId": {
+              "type": "string",
+              "pattern": "^ukg:[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "contractVersion",
+            "kind",
+            "manifest",
+            "manifestSha256",
+            "snapshotId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "RetrieveResponse": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "kind": {
+              "const": "evidence"
+            },
+            "pack": {
+              "$ref": "#/$defs/Pack"
+            },
+            "latencyMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "contractVersion",
+            "kind",
+            "pack",
+            "latencyMs"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "ResolveResponse": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "contractVersion": {
+              "const": "2.0.0"
+            },
+            "kind": {
+              "const": "resolved"
+            },
+            "projectId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "snapshotId": {
+              "type": "string",
+              "pattern": "^ukg:[a-f0-9]{64}$"
+            },
+            "manifestSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "scopeHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "packSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/EvidenceItem"
+              },
+              "minItems": 1,
+              "maxItems": 20
+            }
+          },
+          "required": [
+            "contractVersion",
+            "kind",
+            "projectId",
+            "snapshotId",
+            "manifestSha256",
+            "scopeHash",
+            "packSha256",
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": -32000
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "contractVersion": {
+                  "const": "2.0.0"
+                },
+                "code": {
+                  "enum": [
+                    "VERSION_MISMATCH",
+                    "BUILD_MISMATCH",
+                    "UNSUPPORTED_CONTRACT",
+                    "UNSUPPORTED_CAPABILITY",
+                    "SCOPE_DENIED",
+                    "SNAPSHOT_MISMATCH",
+                    "STALE_SOURCE",
+                    "INVALID_PROVENANCE",
+                    "LIMIT_EXCEEDED",
+                    "TIMEOUT",
+                    "CANCELLED",
+                    "INVALID_REQUEST",
+                    "NO_EVIDENCE"
+                  ]
+                },
+                "retriable": {
+                  "const": false
+                },
+                "modelsCalled": {
+                  "const": 0
+                }
+              },
+              "required": [
+                "contractVersion",
+                "code",
+                "retriable",
+                "modelsCalled"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

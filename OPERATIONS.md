@@ -76,6 +76,13 @@ versus completed cells; records include original results, validation, failures,
 requested/reported models and counters. No quality scores are inferred from agreement.
 Review `evaluation/PROTOCOL.md` and fixture checks before authorizing live work.
 
+Native CLI compatibility checks run only fixed version/help commands in synthetic
+profiles under OS confinement. Version and help share a four-second startup budget;
+the enclosing worker retains its five-second process-group deadline and cleanup.
+Cold startup may consume most of that shared budget. Output remains capped at64KiB;
+version mismatch, help mismatch, timeout or overflow fails without retry. A passing
+startup check does not authenticate an account or authorize inference.
+
 ## Concrete live authorization gate
 
 1. User chooses **two exact eligible model IDs**: codex/codex-2, or codex/claude.

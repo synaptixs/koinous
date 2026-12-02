@@ -378,3 +378,10 @@ See [OPERATIONS.md](OPERATIONS.md) for environment requirements and stop/recover
 
 The engineering reference preserves the previous README in full. Its dated records
 remain available without obscuring the everyday setup and workflow above.
+
+### Optional local knowledge snapshots
+
+The [Unified Knowledge Graph adapter](knowledge/README.md) can build and reopen
+content-pinned code/document snapshots using Spine3.74.1 with no model calls.
+U1 provides the read-only local CLI; unified retrieval and web UI integration remain
+later roadmap phases. Existing demo/live setup is unchanged.

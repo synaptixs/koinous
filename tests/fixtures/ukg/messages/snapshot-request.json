@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": "s1",
+  "method": "knowledge.snapshot",
+  "params": {
+    "contractVersion": "2.0.0",
+    "projectId": "project_fixture",
+    "snapshotId": "ukg:9ff4b9ff302dacc6775c81994030a12c6f58261b84a33248ef6ce324bd6611f4",
+    "manifestSha256": "9ff4b9ff302dacc6775c81994030a12c6f58261b84a33248ef6ce324bd6611f4",
+    "scopeHash": "43bebacc85383dc2f17bfce8977fe52aaef7b0c6c69af5ee0694b3d1f2f8fa9b"
+  }
+}

@@ -1,6 +1,7 @@
 # Active P6 evaluation and operations (2026-11-02)
 
-The current human request resumes original P6 only. This section supersedes the
+Historical November2 request resumed original P6 only; December2 U1 authorization
+is recorded below and supersedes the PKG deferral for that scope. This section supersedes the
 W1–W6-only reporting instruction in AGENTS.md; the completed workflow remains
 100% within its narrower scope. P2 and P5 remain deferred. No authentication or
 model calls are authorized by this plan. Original weights and history are preserved.
@@ -28,6 +29,113 @@ New P6 weights below partition its work for tracking, not the overall gate.
 
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
+
+### Unified Knowledge Graph U1 — 2026-12-02 (offline)
+
+The current user request explicitly resumes source knowledge integration for synqo's
+own repository and documentation. This supersedes the historical PKG deferral only
+for this authorized scope. Original P0–P6 weights and P6 empirical gates stay unchanged.
+U0 froze Knowledge Contract2.0.0 and a Spine3.74.1 read-only runtime profile. U1 now
+implements a local stdio adapter, separate offline builder and immutable snapshot
+loader. Existing published-PKG v1, saved sessions, provider setup and UI are unchanged.
+See [owning adapter guide](../knowledge/README.md) for the frozen contract and usage.
+
+| UKG phase | Weight | Gate | State |
+|---|---:|---|---|
+| U0 Contract | 10% | Pinned runtime, versioned source/evidence contract and offline fixtures | Passed: 3/3 |
+| U1 Sources/snapshot | 20% | Review, implementation, verification, documentation | Passed: 4/4 |
+| U2 Retrieval/traversal | 25% | Independent code/doc hits and bounded traversal in Spine | To do |
+| U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | To do |
+| U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | To do |
+| U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | To do |
+
+UKG30%=10%+20%*4/4; all U1 gates passed after the startup-budget repair below.
+U1's focused16-test
+installed-Spine suite passed; normal stdlib suite15 passed/1 explicit integration
+skip. Real Spine3.74.1 builds the approved4efe3fd revision twice with identical
+snapshot hashes; code, independent Doc nodes, exact replay and stdio capability
+refusal are verified. Existing TypeScript canonical hashing independently agrees.
+No real models, embedding downloads, credentials, live research or deployment.
+
+Source scope:76 tracked production code files under src/public/scripts and five
+explicit Markdown documents. Build reads Git objects, excludes dirty/untracked files,
+fixture trees and nested checkouts, and writes only new output outside the repo.
+Content/source/graph/excerpt/scope/extractor identities form the snapshot key. Worker
+requests only read validated registered memory and return detached values. Canonical
+native test/external facts survive; absent end-line spans are not guessed. Oversized
+excerpts are listed as unavailable, never quietly clipped. No completeness or
+recommendation-quality claim follows from loaded references.
+
+Native3.74.1 lacks independent-document hits and bounded traversal. describe reports
+both false; retrieve returns UNSUPPORTED_CAPABILITY without running search. U1 retains
+unbound document nodes; U2 closes retrieval gaps in Spine's owning layer. Existing
+saved packs can be resolved exactly after registration; U1 generates no retrieval pack.
+
+Initial verification limitation (resolved below): npm run check passed TypeScript and703/704 Node tests,
+failing the existing real pinned native CLI version/help test. That same named test
+also fails on untouched4efe3fd in an isolated source archive; its cause is not yet
+established. No production SDK/sandbox protections were changed to hide it. The33
+Python guest tests pass with local socket permissions; focused knowledge tests pass.
+The first full gate stalled in an existing credential-worker socket fixture under the
+outer tool sandbox, was stopped, and reran with required local socket permissions.
+This is a recorded test-environment/baseline issue, not a model or UKG quality failure.
+The post-fix full gate passed; preserve these initial results as historical evidence.
+
+PKG-first map_repo/file_insights located existing v1 boundaries on the clean base.
+Initial adapter work changed no existing callable source symbol: its methods are new and had
+no pre-change graph node/callers to measure. No measured blast radius is claimed for
+new code. Existing changes are package scripts, README and this design record.
+
+#### U1 acceptance closed after native startup repair
+
+The native probes imposed separate2-second cutoffs, although version/help had a
+combined4-second allowance inside a5-second parent process-group deadline. A valid
+synthetic CLI with a2.1-second version response reproducibly failed the old probe.
+Both pinned real binaries and the unchanged warm full gate passed during diagnosis;
+the generic historical error did not retain enough information to prove its exact
+exit/timeout cause. The confirmed timing defect now uses a shared4-second deadline
+for version/help, preserving the total allowance, parent cleanup,64KiB cap, fixed
+commands, OS sandbox and no-retry behavior. Native timeout errors are distinguished
+without exposing upstream diagnostics. No authentication or model prompt runs.
+
+Two regressions prove valid slow startup succeeds and combined-budget exhaustion
+fails during help with exactly two commands, no retry. Post-fix npm run check passes:
+TypeScript,706 Node tests,33 Python guest tests and15 knowledge stdlib tests/1 explicit
+installed-runtime skip. Separate installed-Spine3.74.1 suite16 passed. U1 is complete
+4/4; UKG30%; original48.33% and P6 80% remain unchanged. U2–U5 remain unstarted.
+
+Pre-edit graph on exact4efe3fd archive: nativeCLICompatibility5 callers (SDK worker
+module and four native-test call sites),0docs; probe0 typed callers,0docs. Neither
+truncated; TS untraced calls are not tracked, so counts are floors. Compatibility
+is test-covered with SDK worker module listed as a regression gap; probe has no
+linked coverage. Real confined native-worker test plus direct transport regressions
+exercise those paths. Full raw graph output and pre/post-fix logs are retained in
+the closure bundle. No inference, credential, version-pin or sandbox changes.
+
+#### U1 pre-PR review corrections
+
+Review reproduced excerpt misattribution: exact text/hashes from a later Doc section
+could pass validation under the earlier section ID. Loader now bounds Doc excerpts
+by the next canonical Doc node, and code nodes without end_line admit only the known
+declaration line. Reader-supported uppercase Markdown extensions retain their section
+format; unsupported code suffixes fail explicitly before metadata lookup. Published
+snapshot roots are0700 rather than the default0755. Registry scope values and native
+fact roots are validated before indexing, preventing malformed input tracebacks.
+Frozen schema/runtime profile remain byte-identical; no new wire contract or model call.
+
+Regression cases fail on pre-review U1 for attribution/registry input and real snapshot
+permissions, then pass after correction. Installed-Spine tests also build mixed-case
+Markdown with real readers. Measured current-tree blast radius before fixes:
+Snapshot.__init__0callers/1doc, validate_item1/1, source_selection1/0,
+build_snapshot0/0, Adapter.__init__0/0; no truncation. Counts are typed-call floors.
+Python unresolved calls are retained separately; __init__ reports2 untraced super()
+sites across6 declarations. Gaps include Snapshot.__init__ and build_snapshot, both
+exercised operationally by focused and installed-Spine tests; dynamic sys.path imports
+are not linked as graph test coverage. Pre-fix file hashes and full tool output are
+preserved outside the checkout in synqo-u1-review-inputs/impact JSON artifacts.
+Final post-review gate: TypeScript,706 Node,33 guest Python and17 knowledge stdlib
+tests passed (1 explicit optional-runtime skip); installed-Spine suite18 passed.
+UKG remains30%; U0/U1 complete and U2–U5 unstarted. No model calls.
 
 ### Skip unavailable account providers — 2026-11-06 (offline)
 
