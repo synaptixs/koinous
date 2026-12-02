@@ -1,7 +1,7 @@
 # Local Unified Knowledge Graph adapter
 
-U1 implements the read-only adapter and immutable snapshot loader for
-**synaptixs-spine==3.74.1 / Knowledge Contract 2.0.0**. It is an optional local CLI,
+The local worker supports immutable snapshots under frozen **Knowledge Contract2.0.0**
+and an explicit **2.1.0 / spine-hybrid-v1** consumer of **synaptixs-spine==3.74.1**. It is an optional local CLI,
 not yet a web UI feature or a replacement for the existing published-PKG v1 path.
 No model, provider login, semantic embedding, research or install runs automatically.
 
@@ -121,9 +121,13 @@ as private operator data, not files writable by untrusted users.
 **Retrieval remains unavailable in U1.** Native Spine3.74.1 does not supply the frozen
 independent-document search or bounded-traversal guarantees. `knowledge.retrieve`
 returns `UNSUPPORTED_CAPABILITY` for code-only and code+document scopes without
-invoking a ranker. `describe` reports these capabilities false. U2 must close the gaps
-in Spine's owning layer; a required runtime upgrade needs an explicit profile review.
-The loader already retains documentation nodes that have no symbol binding.
+invoking a ranker. `describe` reports these capabilities false. The loader already
+retains documentation nodes that have no symbol binding.
+
+**U2 is implemented as an opt-in2.1 consumer.** It calls the existing pinned Spine
+MCP knowledge server; it does not change Spine or implement a ranker. The strict2.0
+refusal above remains unchanged. The hybrid profile is a local backend/CLI capability;
+web configuration and discussion wiring remain U3/U4 work. See the profile below.
 
 `knowledge.resolve` replays only exact items from explicitly registered saved packs;
 it does not search, rebuild or query the current checkout. A registry pack entry is
@@ -147,3 +151,105 @@ selected source scope twice, compares immutable identities, loads native facts a
 runs a separate stdio worker. Neither command invokes a model. The fixture responses
 represent contract cases, not demonstrated native retrieval capabilities. These
 checks establish integrity and compatibility, not semantic or recommendation quality.
+
+## Spine hybrid consumer (2.1)
+
+Use the same registered snapshots and pinned interpreter. The optional requirements
+now include Spine's `mcp` extra at the same3.74.1 version; no semantic extra or model
+is installed. Node and the existing pinned `@modelcontextprotocol/sdk` dependency must
+be available. This consumer currently requires a POSIX host for process-group cleanup.
+`knowledge.describe` reports unsupported platforms and missing runtime components; search never
+installs dependencies, authenticates or substitutes an ambient older executable.
+
+Explicitly select the profile in every request:
+
+```json
+{"jsonrpc":"2.0","id":"hybrid_1","method":"knowledge.describe","params":{"contractVersion":"2.1.0","profile":"spine-hybrid-v1"}}
+```
+
+For retrieval, use the registered identities and **all** source IDs from its2.0
+snapshot manifest, sorted. A smaller source subset is refused before search; prepare
+a separately approved narrower snapshot first. Example parameters:
+
+```json
+{
+  "contractVersion": "2.1.0",
+  "profile": "spine-hybrid-v1",
+  "projectId": "synqo",
+  "snapshotId": "ukg:<registered SHA-256>",
+  "manifestSha256": "<registered SHA-256>",
+  "scopeHash": "<registered scope SHA-256>",
+  "sourceIds": ["<all registered source IDs, sorted>"],
+  "query": "How is the per-call token budget enforced?",
+  "purpose": "enhancement",
+  "semantic": "none",
+  "limits": {"topK": 8, "deadlineMs": 10000, "maxPromptChars": 18000, "maxItems": 20},
+  "context": ["docs_for", "blast_radius"]
+}
+```
+
+Wrap those parameters in a normal JSON-RPC `knowledge.retrieve` request. Optional
+context names are `docs_for`, `explain_symbol`, `blast_radius`, `regression_gaps`,
+`map_repo`, `file_insights` and `read_memory_bank`; choose at most three. One primary
+search plus those follow-ups share the deadline. Symbol/file tools inspect the first
+native result. No matching symbol skips those reads; project-level context may still
+run. `read_memory_bank` preserves native missing-bank output: current U1 selected
+inputs exclude generated episteme, so it does not silently consult the live checkout.
+`map_repo` supplies project context from the admitted source graph.
+
+Each retrieval creates one private materialized view from verified in-memory source
+bytes and one owned MCP session. Calls within it reuse Spine's native graph/cache.
+The native path-based API may extract this view; its cold cost is included in latency.
+No cross-request warm-cache claim is made. Session and scratch files are cleaned
+up afterward. The user's global Spine server is never reconfigured or terminated.
+SIGTERM/SIGINT cancels the CLI worker and cleans its owned transport group.
+
+The Synqo launch guard verifies Spine's original pin before starting its unmodified
+MCP server. It disables network/embedding execution in that process and records a
+per-session guard audit. A successful reply requires no blocked attempts. The Node
+client only calls allowlisted read-only tools, inherits no provider credentials and
+uses bounded stdio. This remains a trusted-workstation integration.
+
+Result `pack` is a separately versioned immutable object referencing the original
+2.0 source identities. It contains exact saved excerpts, native IDs, originating
+tools and direct native relationships between selected excerpt entities. Doc
+associations are verified against the snapshot's MENTIONS/ownership facts. Native
+relationships preserve direction and source lines; at most100 are returned, with
+totalLocated/unresolved/truncated counts. No explanatory string is converted into a
+fabricated graph path. `diagnostics.nativeResultsJson` preserves native tool results
+(including caveats) outside deterministic pack identity. Do not feed those diagnostics
+as hidden extra prompt context.
+
+Bounds: topK<=20, maxItems<=20, deadline<=10000ms, response<=256KiB and prompt
+projection<=18000 UTF-16 units. The prompt projection uses the scope digest;
+the complete selected-source list stays in the saved pack outside that prompt budget. Whole excerpts may be omitted with explicit reasons;
+none are silently clipped. Unknown relevant totals, truncation and internal visited
+counts remain null; native limitReached and pack-budget omissions are separate.
+A timeout/cancellation/overflow refuses the request without retry or successful
+partial reply. No model or provider fallback is possible.
+
+`eligibleAsContext` means verified selected context exists; it does not establish
+exhaustive coverage or reuse frozen2.0's stronger readyForDiscussion definition.
+The profile explicitly reports independentDocuments=false and
+internalTraversalBounded=false. An unbound prose-only document query is not proof
+that the project lacks the described feature. Rank/graph proximity is not truth or
+causality. Semantic is always none.
+
+`knowledge.resolve` with version2.1/profile and the pack hash/evidence IDs replays
+returned packs from memory without querying Spine. To reopen after restarting,
+explicitly save only the emitted `pack` as a registered snapshot-relative artifact
+and add its exact file SHA-256 to the existing registry `packs` list. Loader validates
+its version, scope, excerpts, relationships and canonical hash. Old v1 and2.0 packs
+retain their original validation; a2.1 pack is never returned as2.0 evidence. Full
+app saved-session/export UI integration is still U4.
+
+Installed-runtime acceptance (existing runtime only; no downloads/models):
+
+```sh
+SYNQO_KNOWLEDGE_INTEGRATION=1 /absolute/path/to/synqo-knowledge-env/bin/python -I -B tests/knowledge-consumer.test.py
+```
+
+The normal `npm run check` includes the stdlib consumer cases and explicitly skips
+installed-runtime cases. The opt-in suite exercises actual MCP transport, related
+docs/context tools, reproducible packs, process-group cancellation and old-profile
+compatibility. These are functional checks, not recommendation-quality evidence.
