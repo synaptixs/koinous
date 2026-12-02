@@ -44,7 +44,7 @@ See [owning adapter guide](../knowledge/README.md) for the frozen contract and u
 |---|---:|---|---|
 | U0 Contract | 10% | Pinned runtime, versioned source/evidence contract and offline fixtures | Passed: 3/3 |
 | U1 Sources/snapshot | 20% | Review, implementation, verification, documentation | Passed: 4/4 |
-| U2 Spine hybrid-search consumer | 25% | Existing pinned Spine hybrid search + related docs; explicit consumer profile and honest limits; no Spine changes | C1–C4 passed (4/5); review/delivery pending |
+| U2 Spine hybrid-search consumer | 25% | Existing pinned Spine hybrid search + related docs; explicit consumer profile and honest limits; no Spine changes | Passed: C1–C5 (5/5); PR #28 opened |
 | U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | To do |
 | U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | To do |
 | U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | To do |
@@ -4141,3 +4141,13 @@ calls (all shown),0 associated docs; neither result was truncated. Caller counts
 are floors. regression_gaps marks consumer.dispatch as uncovered by its static
 graph; dynamic unittest dispatch and real MCP/stdio coverage pass. This is a graph
 coverage limitation, not proof of absent execution.
+
+#### U2 review/delivery closed (2026-12-02)
+
+[PR #28](https://github.com/synaptixs/koinous/pull/28) opened against Synqo main
+after review, corrections, final offline checks, commit and push. C5 passed; U2
+is5/5. UKG55%=10%+20%+25%; original product48.33% and P6 80% unchanged.
+Final stdio proof: approved81-source snapshot4efe3fd,4 native reads,8 admitted
+items,1,996ms; exact offline replay, zero blocked guard attempts and zero models.
+U3/U4/U5 remain pending. Independent document-only retrieval and strict internal
+traversal caps remain unsupported. This delivery is a reviewed PR, not a merge.
