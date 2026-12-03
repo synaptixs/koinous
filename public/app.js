@@ -131,14 +131,18 @@ async function prepareFollowup(){
   }catch(error){feedbackNotice='Follow-up not prepared: '+error.message+' Your feedback and the original discussion are unchanged.';}
   finally{feedbackPending=false;refresh();}
 }
-function captureConfiguration(){return {fields:Object.fromEntries(configurationFields.map(id=>[id,$(id).value])),rows:rows.map(row=>({id:row.id,model:row.model.value,customMode:row.customMode,effort:row.effortValue,effortTouched:row.effortTouched})),contextOpen:$('contextDetails').open,advancedOpen:$('advancedSettings').open};}
+function captureConfiguration(){return {knowledge:globalThis.synqoKnowledge?.capture(),fields:Object.fromEntries(configurationFields.map(id=>[id,$(id).value])),rows:rows.map(row=>({id:row.id,model:row.model.value,customMode:row.customMode,effort:row.effortValue,effortTouched:row.effortTouched})),contextOpen:$('contextDetails').open,advancedOpen:$('advancedSettings').open};}
 function restoreConfiguration(snapshot){
+  globalThis.synqoKnowledge?.restore(snapshot.knowledge);
   for(const [id,value] of Object.entries(snapshot.fields))$(id).value=value;
   rows.splice(0);$('participantChoices').replaceChildren();
   for(const saved of snapshot.rows){const row=addParticipant(participantOptions.find(option=>option.id===saved.id),saved.model);row.customMode=saved.customMode;row.effortValue=saved.effort;row.effortTouched=saved.effortTouched;}
   $('contextDetails').open=snapshot.contextOpen;$('advancedSettings').open=snapshot.advancedOpen;refresh(snapshot.fields.author);
 }
 function resetSessionView(){
+  globalThis.synqoKnowledge?.restore(null);
+  globalThis.synqoKnowledge?.showEvidence(null);
+  if($('htmlReport'))$('htmlReport').style.display='none';
   if(events)events.close();events=null;sessionId=null;pendingSavedSession=null;workflowProgress=null;sessionAttempted=false;
   $('feed').replaceChildren();$('outcome').textContent='Available after the discussion.';$('tokenDetails').replaceChildren();$('tokenTotals').textContent='Token usage not recorded yet.';
   $('status').textContent='Idle';$('calls').textContent='0';$('cost').textContent='Unknown';$('evidence').textContent='—';$('reviewNotice').textContent='';$('intervene').value='';
@@ -197,7 +201,7 @@ function refresh(preferredAuthor) {
   const unavailableResearch=['web','both'].includes($('researchMode').value)&&!webSearchAvailable;
   const unavailableParticipant=rows.some(row=>!row.id||!participantOptions.some(option=>option.id===row.id));
   const researchEnabled=['wikipedia','web','both'].includes($('researchMode').value),badQuery=researchEnabled&&(!$('researchQuery').value.trim()||$('researchQuery').value.length>300),missingIdea=!$('question').value.trim(),longContext=$('context').value.length>6000;
-  const error = !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>row.provider==='grok'))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>3 ? 'Choose at most three participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':'';
+  const error = !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>row.provider==='grok'))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>3 ? 'Choose at most three participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
   $('selectionError').textContent = error || (!inferenceEnabled ? 'Inference is disabled. Saved discussions can still be reviewed.' : '');
   $('run').disabled = busy || historyLoading || feedbackPending || pendingEffort || reviewingSaved || workspaceView!=='new' || !!error || longContext || invalidEffort || !inferenceEnabled;
   if(pendingEffort)$('selectionError').textContent='Loading model or reasoning choices. Wait before starting.';
@@ -208,7 +212,7 @@ function refresh(preferredAuthor) {
   $('ideaError').textContent=missingIdea?'An idea is required to start.':'';$('question').setAttribute('aria-invalid',String(missingIdea));
   $('setupState').textContent=workspaceView==='saved'?(reviewingSaved?'Read-only review':'Saved history'):busy?'Discussion running':pendingEffort?'Loading model choices':error||longContext||invalidEffort?'Setup needed':!inferenceEnabled?'Inference disabled':'Ready to start';$('setupState').className='setup-state'+(!error&&!longContext&&!invalidEffort&&!pendingEffort&&!busy&&inferenceEnabled&&workspaceView==='new'?' is-ready':'');
   const researchLabel={none:'research off',wikipedia:'Wikipedia',web:'Brave web search',both:'Wikipedia + Brave'}[$('researchMode').value]||'research off';
-  $('runConfigurationSummary').textContent=rows.length+' participants · '+rows.map(row=>(providerOptions.find(option=>option.id===row.provider)?.label||'provider not chosen')+' / '+(row.model.value.trim()||'model not chosen')+' · '+rowEffortLabel(row)).join(' + ')+' · '+(targeted?'Draft + review':'Full discussion')+' · '+researchLabel;
+  $('runConfigurationSummary').textContent=rows.length+' participants · '+rows.map(row=>(providerOptions.find(option=>option.id===row.provider)?.label||'provider not chosen')+' / '+(row.model.value.trim()||'model not chosen')+' · '+rowEffortLabel(row)).join(' + ')+' · '+(targeted?'Draft + review':'Full discussion')+' · '+researchLabel+(globalThis.synqoKnowledge?' · '+globalThis.synqoKnowledge.summary():'');
   $('openSaved').disabled = busy || historyLoading || feedbackPending || !$('savedSessions').value;
   for (const id of ['savedProvider','savedModel','savedFrom','savedTo','savedSessions','refreshSaved','savedSearch','searchSaved','clearSaved']) $(id).disabled = busy || historyLoading || feedbackPending;
   $('previousSaved').disabled = busy || historyLoading || !historyPrevious;
@@ -244,7 +248,7 @@ function refresh(preferredAuthor) {
   }
   $('plannedCalls').textContent = targeted?3:rows.length * Number($('rounds').value);
   if (!sessionId) $('maxCalls').textContent = $('plannedCalls').textContent;
-  renderWorkspace();renderFeedback();
+  renderWorkspace();renderFeedback();globalThis.synqoKnowledge?.setBusy(busy);
   return !error&&!longContext&&!invalidEffort&&!pendingEffort;
 }
 function append(title, body, who = '') {
@@ -581,8 +585,10 @@ function finish(status) {
 $('run').onclick = async () => {
   if (busy || historyLoading || feedbackPending || reviewingSaved || workspaceView!=='new' || !refresh() || !inferenceEnabled) return;
   const request = {prompt: $('question').value, context: $('context').value, grounding: 'none', maxRounds: Number($('rounds').value), selection: selection(),workflowMode:$('workflowMode').value};
+  const knowledgePreview=globalThis.synqoKnowledge?.selection();if(knowledgePreview){request.grounding='configured';request.knowledgePreview=knowledgePreview;}
   if(request.workflowMode==='targeted'){request.maxRounds=3;request.author=$('author').value;request.checks=$('acceptanceChecks').value.split('\n').map(s=>s.trim()).filter(Boolean);}
   if(['wikipedia','web','both'].includes($('researchMode').value))request.research={mode:$('researchMode').value,query:$('researchQuery').value};
+  globalThis.synqoKnowledge?.started();if($('htmlReport'))$('htmlReport').style.display='none';
   $('intervene').value='';feedbackNotice='';$('workspaceNotice').hidden=true;$('workspaceNotice').textContent='';beginWorkflowProgress();sessionId = null; sessionAttempted=true; pendingSavedSession=null; syncSavedURL(); busy = true; $('reviewNotice').textContent = ''; $('saveStatus').textContent = 'Saving discussion events as they arrive. The finished session will appear in Saved discussions.'; refresh();
   if (events) events.close();
   $('outcome').textContent = 'Available after the discussion.'; $('evidence').textContent = 'Idea and optional context';
@@ -591,7 +597,7 @@ $('run').onclick = async () => {
   try {
     const response = await fetch('/api/sessions', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(request)});
     const data = await response.json(); if (!response.ok) throw Error(data.error);
-    sessionId = data.id; const startedSessionId=data.id; $('send').disabled = request.workflowMode==='targeted'; $('cancel').disabled = false;refresh();
+    sessionId = data.id; const startedSessionId=data.id;let knowledgePresentation=null; $('send').disabled = request.workflowMode==='targeted'; $('cancel').disabled = false;refresh();
     events = new EventSource('/api/sessions/' + sessionId + '/events');
     events.onmessage = event => {
       if(sessionId!==startedSessionId||!busy)return;
@@ -609,6 +615,8 @@ $('run').onclick = async () => {
         case 'grounding.skipped': $('evidence').textContent = 'Idea and optional context'; break;
         case 'discussion.assessed': showOutcome(x.outcome); break;
         case 'position.invalid': append('Final position unavailable · ' + x.agent, x.reason); break;
+        case 'evidence.snapshot': if(x.evidence?.knowledge)globalThis.synqoKnowledge?.showEvidence({version:1,evidence:x.evidence,presentation:knowledgePresentation}); break;
+        case 'knowledge.presentation': knowledgePresentation=x.presentation; break;
         case 'grounding.pinned': $('evidence').textContent = x.snapshotId; break;
         case 'round.started': $('status').textContent = 'Running'; append(x.stage||'Round ' + x.round, x.stage?'One fresh request for this stage':'Providers are running in parallel'); break;
         case 'agent.started': $('calls').textContent = x.call; break;
@@ -616,13 +624,13 @@ $('run').onclick = async () => {
         case 'agent.error': append('Provider error · ' + x.agent, x.error); break;
         case 'human.intervention': append('Human feedback', x.message);feedbackNotice=x.appliesFromRound?'Queued from round '+x.appliesFromRound+'. Calls already in progress are unchanged; a later stop may prevent that round.':'Feedback recorded. Its application timing was not reported.';renderFeedback();break;
         case 'session.error': append('Error', x.error); break;
-        case 'session.finished': showTokens(x.tokenAccounting); finish(x.status);$('jsonReport').href='/api/sessions/'+sessionId+'/report?format=json';$('jsonReport').style.display='inline'; $('cost').textContent = '$' + Number(x.spendKnownUSD).toFixed(4) + (x.spendIncomplete ? ' (partial; unknown costs)' : ' (accounting value)'); $('report').href = '/api/sessions/' + sessionId + '/report'; $('report').style.display = 'inline'; syncSavedURL();
+        case 'session.finished': if($('htmlReport')){$('htmlReport').href='/api/sessions/'+sessionId+'/report?format=html';$('htmlReport').style.display='inline';}showTokens(x.tokenAccounting); finish(x.status);$('jsonReport').href='/api/sessions/'+sessionId+'/report?format=json';$('jsonReport').style.display='inline'; $('cost').textContent = '$' + Number(x.spendKnownUSD).toFixed(4) + (x.spendIncomplete ? ' (partial; unknown costs)' : ' (accounting value)'); $('report').href = '/api/sessions/' + sessionId + '/report'; $('report').style.display = 'inline'; syncSavedURL();
           $('saveStatus').textContent='Saved automatically. Updating Saved discussions…';
           void loadSavedList(historyPage,historyQuery,historyFilters,true,{id:startedSessionId,status:x.status,prompt:request.prompt}); break;
       }
     };
     events.onerror = () => { if(sessionId!==startedSessionId||!busy)return; append('Connection lost', 'The discussion may still be running. Reloading or starting again does not cancel it.'); events.close(); $('status').textContent = 'Connection lost';$('saveStatus').textContent='Completion has not been confirmed. Reload to check Saved discussions; this does not cancel the running session.';if(workflowProgress){workflowProgress.active=null;workflowProgress.status='Connection lost';renderWorkflowFlow();}if(discussionState)discussionState.status='Connection lost';renderFeedback(); };
-  } catch (error) { append('Error', error.message); $('saveStatus').textContent='Discussion did not start; no finished session was confirmed.'; finish('Failed to start'); }
+  } catch (error) { if(!sessionId)await globalThis.synqoKnowledge?.failedStart(knowledgePreview?.handle); append('Error', error.message); $('saveStatus').textContent='Discussion did not start; no finished session was confirmed.'; finish('Failed to start'); }
 };
 $('send').onclick = async () => {
   const message=$('intervene').value.trim();if(!canQueueFeedback()||feedbackPending||!message||message.length>1000)return;
@@ -656,6 +664,7 @@ function showTargeted(a){
   if(!a.review)findings.append(viewNode('p','No valid review available.'));else if(!a.review.findings.length)findings.append(viewNode('p','No material issue found. This is not proof of correctness.'));
   root.append(findings,viewSection('What changed',viewNode('p','Changed fields: '+(a.changedFields.join(', ')||'none')),viewList(a.responses.map(r=>r.findingId+' — '+r.decision+': '+r.reason+' Change: '+(r.change||'none')))));
   root.append(viewNode('p','Reviewer findings and author responses are model declarations. Addressed does not mean independently verified.'));
+  globalThis.synqoKnowledge?.assessment(root,a);
   root.append(viewDetails('Original draft',viewNode('pre',JSON.stringify(a.draft,null,2))),viewDetails('Final answer and claims',viewNode('pre',JSON.stringify(a.final,null,2))));
 }
 function showWorkflow(w) {
@@ -696,6 +705,7 @@ function showOutcome(o) {
     const unsupported=a.checks.filter(c=>c.status==='unsupported').length;
     root.append(viewDetails(`Claims and support checks (${a.checks.length}; ${unsupported} unsupported)`,checks));
   }else root.append(viewDetails('Claims and support checks',viewNode('p','Claim assessment was not recorded; support is unassessed.')));
+  globalThis.synqoKnowledge?.assessment(root,o);
 }
 
 // URL state represents the successfully applied view, never an unsubmitted draft.
@@ -783,6 +793,8 @@ async function openSaved(id) {
     for (const failure of s.failures || []) append('Recorded failure · ' + (failure.agent || 'session'), failure.error || failure.reason || failure.type);
     if(s.workflow)showWorkflow(s.workflow);
     showTokens(s.tokenAccounting);$('jsonReport').href='/api/sessions/'+sessionId+'/report?format=json';$('jsonReport').style.display='inline';
+    globalThis.synqoKnowledge?.showEvidence(s.knowledgeView);
+    if($('htmlReport')){$('htmlReport').href='/api/sessions/'+sessionId+'/report?format=html';$('htmlReport').style.display='inline';}
     if(s.targeted)showTargeted(s.targeted);else if (s.outcome) showOutcome(s.outcome); else $('outcome').textContent = 'No agreement assessment was recorded for this older discussion. Review the original transcript and report.';
     $('reviewNotice').textContent = 'Reviewing saved discussion ' + s.id + ' · read-only. No model calls were made to open it.';
     $('saveStatus').textContent='Saved discussion · read-only review.';
@@ -816,3 +828,5 @@ async function restoreSavedView() {
   else {refresh();syncSavedURL();}
 }
 void restoreSavedView();
+
+if(globalThis.synqoKnowledge)globalThis.synqoKnowledge.onchange=()=>refresh();

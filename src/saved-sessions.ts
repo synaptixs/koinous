@@ -1,3 +1,4 @@
+import {validatePresentation} from './knowledge-view.ts';
 import {pinEvidence} from './knowledge-pack.ts';
 import {assessTargeted} from './targeted-review.ts';
 import {researchRequest} from './research.ts';
@@ -93,6 +94,8 @@ export class SavedSessions {
     }else restored.evidence=e;
    }
   }
+  const presentations=events.filter(e=>e.type==='knowledge.presentation');requireValue(presentations.length<=1);
+  if(presentations.length){requireValue(restored.evidence?.knowledge);Object.defineProperty(restored,'knowledgePresentation',{value:validatePresentation(presentations[0].presentation,restored.evidence!),enumerable:true,writable:false});}
   if(restored.workflowMode==='targeted'){
    const c=restored.targetedConfig,roster=restored.selection?.providers;
    requireValue(c&&roster?.length===2&&!roster.includes('grok')&&roster.includes(c.author)&&roster.includes(c.reviewer)&&c.author!==c.reviewer&&Array.isArray(c.checks)&&c.checks.length<=6&&c.checks.every(x=>typeof x==='string'&&!!x.trim()&&x.length<=300));

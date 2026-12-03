@@ -46,8 +46,8 @@ See [owning adapter guide](../knowledge/README.md) for the frozen contract and u
 | U1 Sources/snapshot | 20% | Review, implementation, verification, documentation | Passed: 4/4 |
 | U2 Spine hybrid-search consumer | 25% | Existing pinned Spine hybrid search + related docs; explicit consumer profile and honest limits; no Spine changes | Passed: C1–C5 (5/5); PR #28 opened |
 | U3 Grounded collaboration | 20% | Immutable shared pack and versioned citations | Passed: 4/4; reviewed and delivered in PR #29 |
-| U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | To do |
-| U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | To do |
+| U4 UI/history/exports | 10% | Optional setup, offline replay and compatibility | Passed: 4/4 offline checkpoints |
+| U5 Independent acceptance | 15% | Gold cases and real read-only integration; models separately authorized | Review/oracle/evidence3/4 passed; required boundary case FAILED, U5 not accepted |
 
 UKG30%=10%+20%*4/4; all U1 gates passed after the startup-budget repair below.
 U1's focused16-test
@@ -4240,3 +4240,94 @@ gates passed on the reviewed code. U3 implementation and its separate delivery t
 are complete; merge remains pending. UKG75% and original product/P6 unchanged.
 U4 UI/history/export experience and U5 independent acceptance remain pending.
 No Spine modifications or model calls.
+
+
+### Unified Knowledge Graph U4 implementation December 2 2026
+
+User authorized U4 after reviewing the planning proposal. The local UI now keeps
+Knowledge off by default, lists operator-registered snapshots, previews canonical
+scope and coverage, and starts with the exact retained immutable pack. Pinned U2
+requires the complete registered source set: narrower scopes require separately built
+snapshots. No unsupported subset search, model call, install or Spine change was added.
+
+A bounded, single-use preview handle expires after five minutes; Start performs no
+second retrieval. New version1 presentation metadata comes from the owning manifest
+and is saved beside the unchanged2.1 pack. Exact claim/finding citations open saved
+excerpts and locators. Legacy sessions retain missing facts as “not recorded.”
+Preview-backed creation records evidence even when cancelled before dispatch.
+Markdown/JSON retain full provenance; standalone HTML uses local anchors and inline
+styles without scripts or external assets. Original reports stay available verbatim.
+Protected tenant routes explicitly deny workstation knowledge catalog/preview access.
+See [owning knowledge guide](../knowledge/README.md#optional-knowledge-setup-and-saved-excerpts-u4).
+
+Measured on base main4d2f7d9 before edits: createApplication21callers/2docs,
+Engine.create51/1, Engine.run41/2, runTargeted1/0, makeReport24/2,
+SavedSessions.restore2/1, configuredKnowledge4/0; additional protected boundary
+createProtectedApplication6/1. All untruncated; TS/JS untraced calls are not tracked,
+so caller counts are floors. Qualified core Session type has0typed callers/0docs;
+this does not measure type consumers. Regression gaps include server/evaluation/demo/
+start-real/secure-server entry modules. Direct handler, fake workflow, tenant-boundary,
+UI lifecycle, cancellation and offline export/reopen tests exercise changed boundaries.
+Raw measurements are retained outside the production analysis boundary in collab notes.
+
+U4's unchanged10% weight has four equal Review/Implement/Verify/Document checkpoints;
+U0–U3 retain75% and U5 retains15%. Final verification evidence follows at closure.
+Original product48.33% and P6 empirical80% remain unchanged. No model benchmark or
+recommendation-quality claim follows from successful reference availability.
+
+
+U4 final gate passed: typecheck;747 Node cases (745pass,2 explicit optional-runtime
+skips);33 guest Python; legacy knowledge17pass/1skip; consumer14pass/18skips.
+Explicit U4 installed pinned-worker suite15/15 passed. Both pre-dispatch cancellation
+regressions fail without creation-time evidence persistence and pass on final source.
+Rendered desktop/narrow citation dialog and saved reopening were checked with synthetic
+sources and product mock adapters only. Browser file:// policy prevented direct offline
+HTML rendering; automated checks verify local anchors, inert text, identity matching,
+full data parity and no external assets. No workaround or model run was performed.
+U4 four scoped checkpoints passed; UKG85%. U5 independent acceptance remains unstarted.
+The code is a local reviewable change on codex/ukg-u4-knowledge-ui; no commit/push/PR
+is implied by implementation authorization. Frozen contracts/pin/dependencies unchanged.
+
+
+### Unified Knowledge Graph U5 independent acceptance December 2 2026
+
+User authorized the next offline acceptance step after U4. Exact U4 source hashes
+and its apply-checked patch were frozen in an isolated scratch copy; the dirty U4
+checkout was preserved. Gold source paths/lines, queries and comparison settings
+were written before retrieval. Five independent oracle controls, real Python -I -S
+missing-dependency refusal and explicit invalid selected-doc cases passed.
+
+The frozen real-backend gold/boundary run passed11 of12 checks. The required
+checkout-to-reservation bound-call case FAILED: native CALLS targets the external,
+provenance-free Module py:src.stock.reserve_stock instead of the owned Function
+py:stock.reserve_stock. The fixed checkout query misses the owned target/path.
+No fixture/query retuning, alias inference, Spine change or pin upgrade was applied.
+U5 remains unaccepted. Unsupported independent-document retrieval and strict internal
+traversal guarantees are still open; successful refusal does not complete them.
+
+Separate public HTTP acceptance passed4/4: two-/three-call fake collaboration starts
+with the registry removed after preview; legacy v1 works; saved records and full
+JSON/Markdown/HTML reopen with registry/snapshot/source directories unavailable and
+provider access denied. Seven scripted replies, zero provider model calls. Changed
+committed doc revision gets a different snapshot while unchanged code bytes retain
+their content hash and carry the new code commit. Excluded trees and adversarial-doc
+instruction nonexecution were verified. The original747-case U4 quality gate remains
+supporting evidence; no executable source or repository test changed in U5.
+
+Native lexical-name and hybrid code ranks are recorded for all6 frozen cases,
+including the failed target's null ranks. The initial presentation omitted an aborted
+assertion row; the complete table was reconstructed from preserved raw outputs without
+rerunning retrieval. No general ranking, model failure or quality advantage is claimed.
+U5's15% is split equally across review/freeze, oracle, execution acceptance and record;
+only passed checkpoint gates earn credit. The failed execution gate is not waived.
+
+U5 evidence closure: Review/oracle/record checkpoints passed (3/4); execution acceptance FAILED. UKG96.25% counts checkpoint work, not release readiness. U5 remains open pending explicit disposition of the pinned-backend binding limitation. No model calls or backend/runtime modifications.
+
+U4 delivery review (December 2): fixed the inherited16,000-character transport
+limit for valid complete source sets and released preview handles after failed
+Start. Regressions fail on the reviewed implementation and pass with fixes.
+Required npm run check passed:749 Node cases (747pass,2 explicit skips),33 guest
+Python cases, knowledge17pass/1skip and consumer14pass/18skips. Separate installed
+pinned-worker U4 suite16/16 passed without inference. U5 remains open with its
+boundary-root-path acceptance failure; Spine, frozen contracts and runtime pin
+remain unchanged.

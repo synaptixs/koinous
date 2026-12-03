@@ -52,9 +52,9 @@ export async function runTargeted(s:Session,factory:AdapterFactory,emit:(s:Sessi
  try{
   s.cancel.signal.throwIfAborted();
   if(s.research){emit(s,'research.started',{query:s.research.query,mode:s.research.mode});pinEvidence(s,await researcher(s.research,s.cancel.signal));emit(s,'research.completed',{query:s.research.query,mode:s.research.mode,scope:s.evidence!.research?.scope,coverage:s.evidence!.research?.coverage,providers:s.evidence!.research?.providers,snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,sources:s.evidence!.items});}
-  else if(s.grounding==='configured'){pinEvidence(s,await grounder(s.prompt,s.cancel.signal));emit(s,'grounding.pinned',{snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,source:s.evidence!.source,itemCount:s.evidence!.items.length});}
-  else emit(s,'grounding.skipped',{reason:'Idea and supplied context only'});
-  if(s.evidence)emit(s,'evidence.snapshot',{evidence:s.evidence});
+  else if(s.grounding==='configured'&&!s.knowledgePresentation){pinEvidence(s,await grounder(s.prompt,s.cancel.signal));emit(s,'grounding.pinned',{snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,source:s.evidence!.source,itemCount:s.evidence!.items.length});}
+  else if(s.grounding==='none')emit(s,'grounding.skipped',{reason:'Idea and supplied context only'});
+  if(s.evidence&&!s.knowledgePresentation)emit(s,'evidence.snapshot',{evidence:s.evidence});
   const draft=parseDraftText(await invoke(config.author,1,'draft',targetedPrompt(s,'draft')),s.evidence);
   if(!draft)throw new ProviderFailure('invalid_response','Invalid draft; original response preserved');
   const review=parseTargetedReview(await invoke(config.reviewer,2,'review',targetedPrompt(s,'review',draft)),draft,s.evidence);

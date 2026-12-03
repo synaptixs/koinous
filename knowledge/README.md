@@ -2,7 +2,7 @@
 
 The local worker supports immutable snapshots under frozen **Knowledge Contract2.0.0**
 and an explicit **2.1.0 / spine-hybrid-v1** consumer of **synaptixs-spine==3.74.1**. It is an optional local CLI,
-not yet a web UI feature or a replacement for the existing published-PKG v1 path.
+available through optional local web setup as well as CLI configuration; it preserves the existing published-PKG v1 path.
 No model, provider login, semantic embedding, research or install runs automatically.
 
 The four stdio methods are `knowledge.describe`, `knowledge.snapshot`,
@@ -127,8 +127,7 @@ retains documentation nodes that have no symbol binding.
 **U2 is implemented as an opt-in2.1 consumer.** It calls the existing pinned Spine
 MCP knowledge server; it does not change Spine or implement a ranker. The strict2.0
 refusal above remains unchanged. The hybrid profile is a local backend/CLI capability;
-U3 wires it into collaboration through explicit server configuration; the optional
-web setup and citation navigation remain U4. See the profile below.
+U3 wires it into collaboration through explicit server configuration; U4 adds optional web setup and citation navigation. See the profile below.
 
 `knowledge.resolve` replays only exact items from explicitly registered saved packs;
 it does not search, rebuild or query the current checkout. A registry pack entry is
@@ -341,7 +340,7 @@ The full pack and recorded assessment reopen from existing saved sessions and JS
 Markdown reports without the worker, source checkout, registry, provider credentials
 or network. Saved pack hashes/excerpts and the canonical targeted assessment are
 checked; this is local integrity checking, not cryptographic authorship attestation.
-Dedicated knowledge setup/citation navigation and polished exports remain U4.
+Dedicated knowledge setup, citation navigation and offline HTML exports are described under U4 below.
 
 Offline acceptance:
 
@@ -355,3 +354,124 @@ The opt-in test builds an isolated synthetic source/doc snapshot and exercises t
 actual pinned worker through draft/review/conditional revision using offline adapter
 responses. No provider authentication, inference or recommendation-quality evaluation
 is performed. The normal gate explicitly skips only this optional installed case.
+
+
+## Optional knowledge setup and saved excerpts U4
+
+Knowledge is off in a new discussion. Idea-only setup and saved history require no
+knowledge runtime. For local knowledge setup, an operator supplies absolute
+`SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` paths to the existing pinned
+runtime and registry. `SYNQO_KNOWLEDGE_REQUEST_FILE` remains required for legacy
+`grounding:configured` requests without a preview; the UI does not read that file
+or silently substitute its query. Conflicting legacy evidence configuration is refused.
+No runtime, source root, shell command, indexing or provider authentication can be
+chosen or initiated from the browser. Setup is for one trusted local workstation;
+protected tenant routes deny `/api/knowledge*` until tenant isolation is implemented.
+
+Choose Knowledge → Use registered project knowledge → Load registered snapshots.
+The server uses `knowledge.describe` (2.1) and `knowledge.snapshot` (2.0) with the
+same pinned worker to validate availability and obtain canonical manifest metadata.
+Choose one snapshot and inspect its exact commit, document revisions, languages,
+formats and source hashes. Snapshot ingestion completeness is not retrieval completeness.
+The current consumer requires **all sources in a snapshot**. To narrow sources,
+build/register a different snapshot explicitly; no unsupported subset control is shown.
+The UI never compares with a live checkout or labels the selected snapshot “latest.”
+
+Enter a visible knowledge query, choose a purpose and native result limit, then
+Preview evidence. Query initially copies the idea when Knowledge is first enabled;
+subsequent query edits are explicit. Public research and Knowledge cannot be combined
+in the same discussion. Preview performs one guarded native retrieval, with semantic
+retrieval disabled and no model call. It shows exact excerpts, native ranking legs,
+limits, omissions, recorded relationships, unresolved/truncated relationship counts
+and partial/unknown coverage. Total matches and internal visited counts remain unknown.
+Independent prose-only retrieval and strict internal traversal bounds remain unsupported.
+
+The server retains at most eight preview packs for five minutes and permits one
+preview operation at a time plus one catalog operation; requests have existing
+16,000-character HTTP-body limits and worker request/output deadlines. Catalog
+manifests and saved presentation views are bounded; oversized data is refused visibly,
+not silently clipped. The UI fixes context tools to none and exposes topK 4/8/20;
+maxItems20, maxPromptChars18,000 and native retrieval deadline10,000ms remain explicit.
+Aborting/disconnecting cancels worker transport, discards a late UI result and never
+creates a usable handle. Shutdown aborts outstanding requests and clears previews.
+
+Start submits the opaque handle and unchanged versioned preview request. The server
+consumes it once and pins the retained pack; it does not retrieve again or reread
+source bodies at Start. Altered, expired, discarded or replayed handles fail before
+collaborator dispatch. A rejected Start requires a new preview. Changes to query,
+purpose, snapshot or topK invalidate the preview. Leaving saved review restores
+setup values, requiring a fresh preview; prepared follow-ups start with Knowledge off.
+There is no silent fallback to idea-only or to configured request-file evidence.
+
+New additive HTTP contracts (existing fields and direct configured requests remain):
+
+- `GET /api/knowledge`: version1 catalog of approved snapshots with canonical source
+  paths, IDs, revisions, hashes and reader labels; no registry/interpreter directories.
+- `POST /api/knowledge/preview`: exactly `{version:1,snapshotId,sourceIds,query,purpose,topK}`.
+  Sources must equal the snapshot's sorted complete source set. Purpose is one of
+  idea/enhancement/gap/issue; query1–6000 characters, topK1–20. Response includes
+  version1, handle, expiresAt, normalized request, Evidence and presentation.
+- `POST /api/knowledge/discard`: `{handle}` invalidates retained data.
+- `POST /api/sessions`: optional `knowledgePreview:{version:1,handle,request}` with
+  `grounding:configured` and no public research. The preview handle never travels to providers.
+- `GET /api/sessions/:id`: additive `knowledgeView:{version:1,evidence,presentation}`
+  or null. Reads only recorded validated data, including for active sessions.
+
+The version1 presentation record lives beside Evidence on Session, persisted as
+`knowledge.presentation`. It contains a validated projection of the owning source
+manifest, binds snapshot/manifest/scope/pack identities, and has its own canonical
+SHA-256. It contains no full source bodies. `evidence.snapshot` and grounding identity
+are persisted at preview-backed creation, including cancellation before dispatch.
+Reopen validates the full pack, source hashes and presentation binding; missing old
+metadata displays “not recorded.” This provides local integrity, not authorship or
+cryptographic attestation. Frozen2.0/2.1 schemas and targeted v1/v2 shapes are unchanged.
+
+Claim and finding citation buttons open the exact saved excerpt, source locator,
+recorded path/revision (when present), source/excerpt hashes and pack identity.
+Original claims, unreferenced findings, unsupported facts and missing-evidence requests
+remain distinct. Dialog text is inert, keyboard accessible and returns focus on close.
+Citation availability does not establish truth, entailment, recommendation quality or
+root cause. No click searches, reindexes, expands context or creates a collaborator call.
+
+Markdown and JSON retain the complete bounded pack and presentation data. Markdown
+adds a citation index and full JSON appendix; `format:original` remains the untouched
+saved report. `format:html` is a standalone report with inline styles, local citation
+anchors, exact escaped excerpts and an expandable full pack/provenance record. It uses
+no JavaScript, network assets, fonts, CDN or live app links. Exports over4MiB are refused
+without omission. The download area discloses that selected private excerpts and
+recorded provenance are included. Copy an HTML report to another offline machine to
+review it; source checkout, registry, worker and provider credentials are unnecessary.
+No upload/import of exported reports is introduced by U4.
+
+Offline verification: `node --experimental-strip-types --test tests/knowledge-ui.test.ts`
+and `npm run check`. The opt-in `SYNQO_KNOWLEDGE_TEST_PYTHON` case uses an already
+installed exact runtime and isolated synthetic code/documents; no install or model call.
+These are functional integrity/UI/compatibility checks. U5 independent acceptance and
+any separately authorized model pilot remain distinct gates.
+
+
+## Independent acceptance U5
+
+The independent offline acceptance run freezes hand-labelled source/query cases
+before retrieval and checks source bytes, hashes and locators through public RPC/HTTP
+surfaces. Its gold/boundary run passed11 of12 checks; U5 is **not accepted** because
+the checkout-to-reservation boundary case missed an owned callee.
+
+In that synthetic Python fixture, `from src.stock import reserve_stock` executes
+correctly as a local namespace-package import. The pinned native graph records
+`py:orders.checkout` CALLS the external, provenance-free Module
+`py:src.stock.reserve_stock`; the owned Function is `py:stock.reserve_stock`.
+The fixed `checkout` query does not return the latter declaration or a bound path.
+Synqo preserves this coverage limitation rather than inventing an alias relationship.
+The independent failing reproducer is separate evidence; graph proximity and loaded
+citations do not confirm a root cause. This observation does not quantify all Python
+binding coverage or imply a recommendation-quality result.
+
+Separate public HTTP cases passed for preview-backed two-/three-call scripted
+workflows, legacy v1, and exact saved/JSON/Markdown/HTML reopening with registry,
+snapshot and fixture source directories unavailable. These are functional checks
+with fake collaborators and zero provider inference. A native lexical-name comparison
+on the same six deliberately authored queries shows no superiority claim; the failed
+case is retained with missing ranks. A documented limitation or backend change needs
+an explicit scope decision before this U5 acceptance gate can close. Frozen contracts,
+Spine3.74.1 pin and unsupported independent-prose/traversal guarantees remain unchanged.

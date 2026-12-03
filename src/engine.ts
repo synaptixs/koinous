@@ -1,3 +1,5 @@
+import type {PreparedKnowledge} from './knowledge-setup.ts';
+import {validatePresentation} from './knowledge-view.ts';
 import {pinEvidence} from './knowledge-pack.ts';
 import {participantEffort} from './reasoning.ts';
 import {runTargeted} from './targeted-engine.ts';
@@ -25,7 +27,7 @@ export class Engine extends EventEmitter {
   private createAdapters: AdapterFactory; private outputDir: string; private researcher:typeof researchEvidence; private grounder:typeof getEvidence;
   // The factory must return fresh instances: adapters may retain provider conversations.
   constructor(createAdapters:AdapterFactory,outputDir:string,researcher:typeof researchEvidence=researchEvidence,grounder:typeof getEvidence=getEvidence) {super();this.grounder=grounder;this.researcher=researcher;this.createAdapters=createAdapters;this.outputDir=outputDir;mkdirSync(outputDir,{recursive:true});}
-  create(prompt:string,maxRounds=3,selection?:Selection,options:{context?:unknown;grounding?:unknown;budget?:unknown;research?:unknown;workflowMode?:unknown;author?:unknown;checks?:unknown}={}):Session{
+  create(prompt:string,maxRounds=3,selection?:Selection,options:{preparedKnowledge?:PreparedKnowledge;context?:unknown;grounding?:unknown;budget?:unknown;research?:unknown;workflowMode?:unknown;author?:unknown;checks?:unknown}={}):Session{
     const workflowMode=options.workflowMode??'discussion';
     if(workflowMode!=='discussion'&&workflowMode!=='targeted')throw Error('Unknown workflow mode');
     const policy=budgetPolicy(options.budget);
@@ -48,6 +50,8 @@ export class Engine extends EventEmitter {
       if(!Array.isArray(checks)||checks.length>6||checks.some(c=>typeof c!=='string'||!c.trim()||c.length>300))throw Error('Supply at most six acceptance checks of 1–300 characters');
       targetedConfig={author:author as NonNullable<Session['targetedConfig']>['author'],reviewer:snapshot.providers.find(id=>id!==author)!,checks:[...checks]};maxRounds=3;
     }
+    if(options.preparedKnowledge&&(grounding!=='configured'||research))throw Error('Preview requires knowledge grounding without research');
+    const presentation=options.preparedKnowledge?validatePresentation(options.preparedKnowledge.presentation,options.preparedKnowledge.evidence):undefined;
     const id=randomUUID();const s:Session={workflowMode,targetedConfig,id,prompt:prompt.trim(),maxRounds,research,context,grounding,selection:snapshot,status:'created',events:[],entries:[],interventions:[],calls:0,spendKnownUSD:0,spendIncomplete:false,cancel:new AbortController()};
     Object.defineProperty(s,'workflowMode',{value:workflowMode,enumerable:true,writable:false});
     if(targetedConfig){Object.freeze(targetedConfig.checks);Object.freeze(targetedConfig);Object.defineProperty(s,'targetedConfig',{value:targetedConfig,enumerable:true,writable:false});}
@@ -56,7 +60,13 @@ export class Engine extends EventEmitter {
     Object.defineProperty(s,'context',{value:context,enumerable:true,writable:false});
     Object.defineProperty(s,'grounding',{value:grounding,enumerable:true,writable:false});
     Object.defineProperty(s,'selection',{value:snapshot,enumerable:true,writable:false});
+    if(options.preparedKnowledge){pinEvidence(s,options.preparedKnowledge.evidence);Object.defineProperty(s,'knowledgePresentation',{value:presentation,enumerable:true,writable:false});}
     this.sessions.set(id,s);mkdirSync(join(this.outputDir,id));this.emitEvent(s,'session.created',{prompt:s.prompt,maxRounds,workflowMode,targetedConfig,selection:s.selection,context:s.context,grounding:s.grounding,research,budgetPolicy:policy});
+    if(presentation){
+      this.emitEvent(s,'knowledge.presentation',{presentation});
+      this.emitEvent(s,'grounding.pinned',{snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,source:s.evidence!.source,itemCount:s.evidence!.items.length});
+      this.emitEvent(s,'evidence.snapshot',{evidence:s.evidence});
+    }
     return s;
   }
   emitEvent(s:Session,type:string,data:Record<string,unknown>={}){
@@ -100,11 +110,11 @@ export class Engine extends EventEmitter {
         pinEvidence(s,await this.researcher(s.research,s.cancel.signal));
         this.emitEvent(s,'research.completed',{query:s.research.query,mode:s.research.mode,scope:s.evidence!.research?.scope,coverage:s.evidence!.research?.coverage,providers:s.evidence!.research?.providers,snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,sources:s.evidence!.items});
         this.emitEvent(s,'evidence.snapshot',{evidence:s.evidence});
-      }else if(s.grounding==='configured'){
+      }else if(s.grounding==='configured'&&!s.knowledgePresentation){
         pinEvidence(s,await this.grounder(s.prompt,s.cancel.signal));
         this.emitEvent(s,'grounding.pinned',{snapshotId:s.evidence!.snapshotId,sha256:s.evidence!.hash,source:s.evidence!.source,itemCount:s.evidence!.items.length,publication:s.evidence!.publication??null});
         this.emitEvent(s,'evidence.snapshot',{evidence:s.evidence});
-      }else this.emitEvent(s,'grounding.skipped',{reason:'Idea-only discussion; external grounding is opt-in'});
+      }else if(s.grounding==='none')this.emitEvent(s,'grounding.skipped',{reason:'Idea-only discussion; external grounding is opt-in'});
       for(const adapter of adapters)if(adapter.prepare){
         this.emitEvent(s,'runtime.preparing',{agent:adapter.id});
         await adapter.prepare(s.cancel.signal);
