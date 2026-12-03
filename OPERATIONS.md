@@ -167,3 +167,29 @@ Known USD is partial provider accounting, not a subscription invoice; Codex USD 
 unknown. No API-price substitution. Cache/reasoning counters are breakdowns. Proposed
 SLOs are not accepted or measured production guarantees. Empty/invalid answers and
 missing coverage count as gaps, never consensus. No P2/P5 completion is implied.
+
+
+## Optional local knowledge previews
+
+The trusted-workstation UI uses only operator-registered snapshots with the existing
+absolute `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` configuration.
+The interpreter must satisfy the frozen3.74.1 version and module fingerprint; a
+matching version alone is insufficient. No setup action installs or upgrades it.
+`SYNQO_KNOWLEDGE_REQUEST_FILE` remains the legacy direct-configured request input;
+UI previews use their own explicit query and complete registered source set.
+
+Catalog load and Preview evidence are explicit, deterministic and inference-free.
+Start consumes its five-minute single-use handle without retrieving again. Cancellation,
+expiry or changed inputs require another explicit preview. Runtime errors leave
+idea-only setup and saved review available. Failed Start discards its submitted handle;
+abandoned handles also expire. Preview and Start allow a bounded320KiB knowledge
+envelope for complete source-ID sets, while other session inputs remain limited
+to16,000 characters. Shutdown cancels outstanding knowledge
+transport and clears retained packs. Protected tenant routes deny local knowledge
+access until a tenant-owned knowledge boundary exists. See
+[knowledge setup and limits](knowledge/README.md#optional-knowledge-setup-and-saved-excerpts-u4).
+
+Saved citations and Markdown/JSON/standalone HTML exports require no live registry,
+worker, checkout, credentials or network. Exported files include selected private
+excerpts and recorded provenance; store them accordingly. Original reports remain
+unchanged. Export size above4MiB fails visibly rather than dropping evidence.

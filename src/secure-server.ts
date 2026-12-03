@@ -121,6 +121,7 @@ export function createProtectedApplication(options:Options){
     forwarded=Object.assign(Readable.from([data]),{url:req.url,method:req.method,headers:req.headers}) as IncomingMessage;
    }
    audit.record({subject:principal.subject,tenant:principal.tenant,action,resource,decision:'allow',reason:'authenticated_access_attempt'});
+   if(url.pathname.startsWith('/api/knowledge'))return deny(403,'tenant_knowledge_isolation_pending');
    if(url.pathname==='/api/models')return deny(403,'tenant_provider_isolation_pending');
    if(req.method==='GET'&&url.pathname==='/api/health'){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
@@ -131,7 +132,7 @@ export function createProtectedApplication(options:Options){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",'Referrer-Policy':'no-referrer'});return res.end(html);
    }
    if(browser&&req.method==='GET'&&url.pathname==='/browser-session.js'){res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return res.end(readFileSync(new URL('../public/browser-session.js',import.meta.url)));}
-   if(browser&&req.method==='GET'&&url.pathname==='/app.js')return apps.get(principal.tenant)!.handler(forwarded,res);
+   if(browser&&req.method==='GET'&&(url.pathname==='/app.js'||url.pathname==='/knowledge-ui.js'))return apps.get(principal.tenant)!.handler(forwarded,res);
    if(!url.pathname.startsWith('/api/'))return json(res,404,'protected_api_only');
    if(browserSession&&req.method==='GET'&&sessionRoute?.[2]==='events'){
     const cleanup=browser!.watch(req.headers.cookie,()=>{res.end();req.emit('close');});
