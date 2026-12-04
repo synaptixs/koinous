@@ -308,6 +308,37 @@ class GitSourceCases(unittest.TestCase):
                     source_selection(repo, commit, docs, None)
                 self.assertEqual(caught.exception.code, code)
 
+    def test_inspection_freezes_git_choices_and_code_only_scope_is_explicit(self):
+        from build import inspect_repository
+        with tempfile.TemporaryDirectory(prefix='synqo-inspect-') as directory:
+            repo = Path(directory)
+            for path, text in {'domain/policy.py': 'def quote_limit():\n    return 11\n',
+                               'README.md': '# Policy\n', 'fixtures/hidden.py': 'fixture = 1\n',
+                               '.hidden/private.py': 'private = 1\n'}.items():
+                target = repo / path; target.parent.mkdir(parents=True, exist_ok=True); target.write_text(text)
+            (repo / 'linked.py').symlink_to('domain/policy.py')
+            env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+            env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null')
+            cmd = ['/usr/bin/git', '-C', directory, '-c', 'core.hooksPath=/dev/null',
+                   '-c', 'commit.gpgsign=false', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid']
+            for args in [('init', '-q'), ('add', '.'), ('commit', '-qm', 'fixture')]:
+                subprocess.run([*cmd, *args], env=env, check=True, capture_output=True)
+            commit = subprocess.check_output([*cmd, 'rev-parse', 'HEAD'], env=env).decode().strip()
+            (repo / 'untracked.py').write_text('not selected')
+            (repo / 'domain/policy.py').write_text('dirty = 1')
+            result = inspect_repository(repo)
+            self.assertEqual(result['commitSha'], commit)
+            self.assertEqual(result['codePaths'], ['domain/policy.py'])
+            self.assertEqual(result['defaultCodePaths'], [])
+            self.assertEqual(result['defaultDocumentPaths'], ['README.md'])
+            self.assertFalse(result['truncated'])
+            self.assertEqual(inspect_repository(repo, commit), result)
+            rows = source_selection(repo, commit, [], ['domain/policy.py'])
+            self.assertEqual(len(rows), 1)
+            self.assertIn(b'return 11', rows[0][2])
+            with self.assertRaises(KnowledgeError):
+                inspect_repository(repo, '--anything')
+
 
 @unittest.skipUnless(os.environ.get('SYNQO_KNOWLEDGE_INTEGRATION') == '1', 'Explicit installed-Spine integration only')
 class RealSpineCases(unittest.TestCase):

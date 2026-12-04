@@ -1,3 +1,4 @@
+import {KnowledgeManagementError} from './knowledge-registry.ts';
 import {KnowledgeSetup} from './knowledge-setup.ts';
 import {savedKnowledge,standaloneReport,boundedExport} from './knowledge-export.ts';
 import {researchAvailability} from './research.ts';
@@ -61,10 +62,12 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
       if(stopping)return json(res,503,{error:'Application is shutting down'});
       const abort=new AbortController();res.on('close',()=>{if(!res.writableEnded)abort.abort();});
       try {
-        if(req.method==='GET'&&url.pathname==='/api/knowledge')return json(res,200,{version:1,available:true,snapshots:await knowledge.catalog(abort.signal)});
+        if(req.method==='GET'&&url.pathname==='/api/knowledge'){const snapshots=await knowledge.catalog(abort.signal);return json(res,200,{version:1,available:snapshots.length>0,snapshots});}
+        const management=url.pathname.match(/^\/api\/knowledge\/(inspect|register|build)$/);
+        if(req.method==='POST'&&management)return json(res,200,await knowledge.manage(management[1] as 'inspect'|'register'|'build',await body(req,knowledgeBodyLimit),abort.signal));
         if(req.method==='POST'&&url.pathname==='/api/knowledge/preview')return json(res,200,await knowledge.preview(await body(req,knowledgeBodyLimit),abort.signal));
         if(req.method==='POST'&&url.pathname==='/api/knowledge/discard'){const d=await body(req);knowledge.discard(d.handle);return json(res,200,{ok:true});}
-      }catch{return json(res,400,{error:'Knowledge unavailable. Check the operator’s registered snapshot and pinned runtime, then preview again, or turn Knowledge off.'});}
+      }catch(error){if(error instanceof KnowledgeManagementError)return json(res,400,{error:error.message});return json(res,400,{error:'Knowledge unavailable. Check the operator’s registered snapshot and pinned runtime, then preview again, or turn Knowledge off.'});}
       return json(res,404,{error:'Not found'});
     }
     if(req.method==='GET'&&url.pathname==='/api/models'){

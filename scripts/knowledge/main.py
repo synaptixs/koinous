@@ -11,8 +11,8 @@ import signal
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from backend import SpineBackend
-from build import build_snapshot
-from contract import KnowledgeError, canonical
+from build import build_snapshot, inspect_repository
+from contract import KnowledgeError, canonical, MAX_RESPONSE, require
 from worker import Adapter, serve
 
 
@@ -26,22 +26,33 @@ def main():
     build.add_argument('--project', required=True)
     build.add_argument('--repository', required=True)
     build.add_argument('--doc', action='append', default=None, help='Explicit repository Markdown/text path; repeat to replace default docs')
+    build.add_argument('--code', action='append', default=None, help='Explicit committed code path; repeat to replace default code scope')
+    build.add_argument('--no-docs', action='store_true', help='Explicit code-only snapshot; cannot combine with --doc')
+    inspect = commands.add_parser('inspect', help='List committed source choices without building or running code')
+    inspect.add_argument('--repo', type=Path, required=True)
+    inspect.add_argument('--commit', default='HEAD', help='HEAD or an exact full commit SHA; response freezes the resolved SHA')
     worker = commands.add_parser('serve', help='Serve only registered immutable snapshots over stdio')
     worker.add_argument('--registry', type=Path, required=True)
     args = parser.parse_args()
     def cancel(_signum, _frame):
         raise KeyboardInterrupt
-    previous_signal = signal.signal(signal.SIGTERM, cancel) if args.command == 'serve' else None
+    previous_signal = signal.signal(signal.SIGTERM, cancel)
     try:
+        if args.command == 'inspect':
+            sys.stdout.buffer.write(canonical(inspect_repository(args.repo.resolve(), args.commit)) + b'\n')
+            return 0
         backend = SpineBackend()
         if args.command == 'build':
             repo, output = args.repo.resolve(), args.output.absolute()
             if output.resolve().is_relative_to(repo):
                 raise KnowledgeError('SCOPE_DENIED')
-            result = build_snapshot(repo, args.commit, output, args.project, args.repository, backend, args.doc)
+            require(not (args.no_docs and args.doc))
+            result = build_snapshot(repo, args.commit, output, args.project, args.repository, backend, [] if args.no_docs else args.doc, args.code)
             # This is ready to save as an operator-owned registry entry, not auto-registration.
             result['packs'] = []
-            sys.stdout.buffer.write(canonical(result) + b'\n')
+            raw = canonical(result)
+            require(len(raw) <= MAX_RESPONSE, 'LIMIT_EXCEEDED')
+            sys.stdout.buffer.write(raw + b'\n')
         else:
             serve(Adapter(args.registry.absolute(), backend))
         return 0

@@ -193,3 +193,21 @@ native-capabilities.json records the actual supported baseline. Those gaps remai
 mandatory U1/U2 work; an explicit compatible Spine upgrade/profile change may be
 needed to supply a missing native capability. U0 completion is a contract freeze,
 not completion of the UKG product or live runtime deployment.
+
+## Explicit local registration management — December4, 2026
+
+The trusted-workstation app now has separate explicit inspect/register/build HTTP
+actions. They do not add writable methods to the four read-only stdio RPC methods
+or change frozen wire IDs. Inspection selects committed files and freezes a Git
+revision; build uses canonical committed-object source selection and the pinned
+Spine extractor, writes new artifacts outside the repository, then validates the
+new snapshot before registry publication. Explicit code-only selection is allowed
+with zero documents; default CLI documentation selection is unchanged. The manifest
+continues to declare exactly selected sources, not inferred completeness of a repo.
+
+Registry mutation is additive, capacity-bounded, locked and atomic. It never
+modifies registered snapshots or prior saved packs, and existing registration is
+idempotent by snapshot identity. Browser requests cannot choose an executable,
+output directory, registry file or arbitrary tool. Personal Host/origin boundaries
+and protected-tenant refusal remain required. This extension supports selection
+among repositories, not federated multi-repository retrieval or enterprise access.

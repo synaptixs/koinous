@@ -1,5 +1,5 @@
-import {readFile} from 'node:fs/promises';
-import {isAbsolute} from 'node:path';
+import {KnowledgeRegistry} from './knowledge-registry.ts';
+import {knowledgeCommand} from './knowledge-command.ts';
 import {randomUUID} from 'node:crypto';
 import {canonicalJSON} from './published-pkg.ts';
 import {knowledgeWorker,checkedKnowledge} from './knowledge-client.ts';
@@ -16,26 +16,18 @@ export class KnowledgeSetup {
  private busy=false;
  private catalogBusy=false;
  private stopped=new AbortController();
- private env:NodeJS.ProcessEnv;private worker:typeof knowledgeWorker;private now:()=>number;
- constructor(env:NodeJS.ProcessEnv={...process.env},worker:typeof knowledgeWorker=knowledgeWorker,now:()=>number=Date.now){this.env={...env};this.worker=worker;this.now=now;}
+ private env:NodeJS.ProcessEnv;private worker:typeof knowledgeWorker;private now:()=>number;private registry:KnowledgeRegistry;
+ constructor(env:NodeJS.ProcessEnv={...process.env},worker:typeof knowledgeWorker=knowledgeWorker,now:()=>number=Date.now,command:typeof knowledgeCommand=knowledgeCommand){this.env={...env};this.worker=worker;this.now=now;this.registry=new KnowledgeRegistry(this.env,worker,command);}
  private prune(){for(const [id,p] of this.pending)if(p.expiresAt<=this.now())this.pending.delete(id);}
  async catalog(signal?:AbortSignal):Promise<SnapshotView[]> {
   if(this.catalogBusy)return fail();this.catalogBusy=true;
   signal=signal?AbortSignal.any([signal,this.stopped.signal]):this.stopped.signal;
-  try {
-  signal.throwIfAborted();
-  const file=this.env.SYNQO_KNOWLEDGE_REGISTRY;
-  if(!file||!isAbsolute(file)||!this.env.SYNQO_KNOWLEDGE_PYTHON||['MCP_SERVER_URL','PKG_MANIFEST_FILE','PKG_MANIFEST_SHA256','MCP_SNAPSHOT_ID','EVIDENCE_FILE'].some(k=>this.env[k]!==undefined))return fail();
-  const raw=await readFile(file,{encoding:'utf8',signal});if(Buffer.byteLength(raw)>128*1024)return fail();
-  const r=JSON.parse(raw);if(r?.version!==1||!Array.isArray(r.snapshots)||r.snapshots.length<1||r.snapshots.length>8)return fail();
-  const results=await this.worker(this.env,[{id:'describe',method:'knowledge.describe',params:{contractVersion:'2.1.0',profile:'spine-hybrid-v1'}},...r.snapshots.map((s:any,i:number)=>({id:'snapshot'+i,method:'knowledge.snapshot' as const,params:{contractVersion:'2.0.0',projectId:s.projectId,snapshotId:s.snapshotId,manifestSha256:s.manifestSha256,scopeHash:s.scopeHash}}))],signal);
-  const cap=results[0];if(cap?.available!==true||cap?.readOnly!==true||cap?.modelPolicy!=='none'||cap?.profile!=='spine-hybrid-v1')return fail();
-  return results.slice(1).map((result,i)=>{
-   const view=snapshotView(result),expected=r.snapshots[i];
-   for(const key of ['projectId','snapshotId','manifestSha256','scopeHash'] as const)if(view[key]!==expected[key])return fail();
-   return view;
-  });
+  try {return await this.registry.catalog(signal);
   }finally{this.catalogBusy=false;}
+ }
+ async manage(action:'inspect'|'register'|'build',value:unknown,signal?:AbortSignal){
+  const bounded=AbortSignal.any([this.stopped.signal,AbortSignal.timeout(150000),...(signal?[signal]:[])]);
+  return this.registry.manage(action,value,bounded);
  }
  private request(value:any,snapshots:SnapshotView[]):{request:PreviewRequest;snapshot:SnapshotView} {
   if(!value||Object.keys(value).sort().join(',')!=='purpose,query,snapshotId,sourceIds,topK,version'||value.version!==1||typeof value.query!=='string'||!value.query.trim()||value.query.length>6000||!['idea','enhancement','gap','issue'].includes(value.purpose)||!Number.isInteger(value.topK)||value.topK<1||value.topK>20)return fail();

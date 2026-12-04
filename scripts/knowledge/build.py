@@ -28,7 +28,7 @@ def git(repo: Path, *args: str) -> bytes:
     return result.stdout
 
 
-def source_selection(repo: Path, commit: str, docs: list[str], code_paths: list[str] | None):
+def committed_tree(repo: Path, commit: str):
     require(re.fullmatch('[a-f0-9]{40}', commit) is not None)
     require(git(repo, 'rev-parse', '--verify', commit + '^{commit}').decode().strip() == commit, 'STALE_SOURCE')
     tree = {}
@@ -39,7 +39,31 @@ def source_selection(repo: Path, commit: str, docs: list[str], code_paths: list[
         mode, kind, blob = info.decode('ascii').split(' ')
         path = raw_path.decode('utf-8')
         tree[path] = (mode, kind, blob)
-    require(bool(docs) and len(docs) == len(set(docs)))
+    return tree
+
+
+def inspect_repository(repo: Path, revision: str = 'HEAD') -> dict:
+    require(revision == 'HEAD' or re.fullmatch('[a-f0-9]{40}', revision) is not None)
+    commit = git(repo, 'rev-parse', '--verify', revision + '^{commit}').decode().strip()
+    tree = committed_tree(repo, commit)
+    eligible = sorted(p for p, (mode, kind, _) in tree.items()
+                      if mode in {'100644', '100755'} and kind == 'blob'
+                      and safe_path(p) and not set(p.split('/')) & EXCLUDED_PARTS
+                      and not any(part.startswith('.') for part in p.split('/')))
+    code = [p for p in eligible if Path(p).suffix in CODE_SUFFIXES]
+    docs = [p for p in eligible if Path(p).suffix.lower() in {'.md', '.markdown', '.txt'}]
+    require(len(code) <= 1000 and len(docs) <= 1000, 'LIMIT_EXCEEDED')
+    result = {'version': 1, 'commitSha': commit, 'codePaths': code, 'documentPaths': docs,
+              'defaultCodePaths': [p for p in code if p.split('/')[0] in {'src', 'public', 'scripts'}],
+              'defaultDocumentPaths': [p for p in DEFAULT_DOCS if p in docs],
+              'codeTotal': len(code), 'documentTotal': len(docs), 'truncated': False}
+    require(len(canonical(result)) <= 256 * 1024, 'LIMIT_EXCEEDED')
+    return result
+
+
+def source_selection(repo: Path, commit: str, docs: list[str], code_paths: list[str] | None):
+    tree = committed_tree(repo, commit)
+    require(isinstance(docs, list) and len(docs) == len(set(docs)))
     if code_paths is None:
         code_paths = sorted(p for p in tree if p.split('/')[0] in {'src', 'public', 'scripts'}
                             and Path(p).suffix in CODE_SUFFIXES and not set(p.split('/')) & EXCLUDED_PARTS)
@@ -56,7 +80,7 @@ def source_selection(repo: Path, commit: str, docs: list[str], code_paths: list[
         suffix = Path(path).suffix.lower()
         require(Path(path).suffix in CODE_SUFFIXES if kind == 'code' else suffix in {'.md', '.markdown', '.txt'}, 'UNSUPPORTED_CAPABILITY')
         size = int(git(repo, 'cat-file', '-s', blob))
-        require(0 < size <= MAX_SOURCE, 'LIMIT_EXCEEDED')
+        require(0 <= size <= MAX_SOURCE and (kind == 'code' or size > 0), 'LIMIT_EXCEEDED')
         raw = git(repo, 'cat-file', 'blob', blob)
         require(len(raw) == size, 'STALE_SOURCE')
         total += len(raw)
@@ -112,6 +136,9 @@ def build_snapshot(repo: Path, commit: str, output: Path, project_id: str, repos
                 continue
             source = by_path[node.provenance.file]
             lines = (source_root / source['path']).read_bytes().decode('utf-8').splitlines(keepends=True)
+            if not lines:
+                omitted.append({'nativeEntityId': node.id, 'reason': 'empty source contains no text to cite'})
+                continue
             start = node.provenance.line
             end = node.provenance.end_line or start
             if source['kind'] == 'document':

@@ -209,3 +209,21 @@ do not change their manifest backend, reuse their cache identity or overwrite th
 Keep old artifacts for audit/rollback. Existing saved discussions need no rebuild:
 the exact reviewed3.74.1 backend identity remains accepted for saved pack validation,
 reopen and export, while all new retrieval uses the strict current profile.
+
+## Local graph registration and builds
+
+With the pinned runtime and SYNQO_KNOWLEDGE_REGISTRY configured, the trusted local
+UI can register an existing validated snapshot or inspect/build a different Git
+repository at a selected commit. A missing registry can be created by registering
+the first graph. The registry parent must be writable by the operator. Optional
+SYNQO_KNOWLEDGE_SNAPSHOT_DIR selects a private build root; otherwise use snapshots
+beside the registry. Never place either inside a source checkout. No runtime
+installation, inference or enterprise endpoint is enabled by registration.
+
+All graph folders must use the current Synqo snapshot contract and pinned backend.
+The read-only worker validates new and existing entries before publication. A maximum
+of8 snapshots is retained; duplicate identities do not consume slots or overwrite
+entries. For stale lock recovery, first confirm the owning process has stopped.
+Cancelled requests may have committed immediately before cancellation; reload the
+catalog before retrying. Preserve old directories and saved discussions.
+See [both registration flows](knowledge/README.md#add-graphs-from-different-repositories).
