@@ -11,6 +11,7 @@ import {KnowledgeRegistry} from '../src/knowledge-registry.ts';
 import {KnowledgeSetup} from '../src/knowledge-setup.ts';
 import {createApplication} from '../src/server.ts';
 import {canonicalJSON,sha256} from '../src/published-pkg.ts';
+import {knowledgePrompt} from '../src/knowledge-pack.ts';
 import type {knowledgeWorker} from '../src/knowledge-client.ts';
 import type {knowledgeCommand} from '../src/knowledge-command.ts';
 const pin=JSON.parse(readFileSync(new URL('../knowledge/runtime-pin.json',import.meta.url),'utf8'));
@@ -136,4 +137,19 @@ test('existing Spine pages import from their stamped revision in a repository la
  const preview=await call(app,'/api/knowledge/preview',{version:1,snapshotId:snapshot.snapshotId,sourceIds:snapshot.sources.map((s:any)=>s.sourceId),query:'quote_limit',purpose:'issue',topK:4});assert.equal(preview.status,200,JSON.stringify(preview.data));const evidence=JSON.stringify(preview.data.evidence);assert.ok(evidence.includes('STAMPED_CODE_CANARY'));assert.ok(!evidence.includes('NEWER_CODE_CANARY'));assert.ok(evidence.includes('EXISTING_KNOWLEDGE_CANARY'));assert.equal(app.engine.sessions.size,0);
  const before=readFileSync(registry);const duplicate=await call(app,'/api/knowledge/register',{version:1,directory:bank});assert.equal(duplicate.status,200,JSON.stringify(duplicate.data));assert.equal(duplicate.data.added,false);assert.deepEqual(readFileSync(registry),before);assert.equal(readdirSync(join(dir,'snapshots')).length,1);
  symlinkSync(join(repo,'src/policy.py'),join(bank,'linked.md'));assert.equal((await call(app,'/api/knowledge/register',{version:1,directory:bank})).status,400);assert.deepEqual(readFileSync(registry),before);assert.equal(readdirSync(join(dir,'snapshots')).length,1);
+});
+
+test('full native evidence recovers oversized code and documents from existing snapshots and resolves exact saved text',{skip:!python},async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'synqo-full-native-'));let app:ReturnType<typeof createApplication>|undefined;t.after(async()=>{await app?.shutdown();rmSync(dir,{recursive:true,force:true});});
+ const repo=join(dir,'repo');mkdirSync(join(repo,'src'),{recursive:true});const code='def persist():\n    """FULL_CODE_'+ 'complete_'.repeat(1800)+'"""\n    return audit_record()\n\ndef audit_record():\n    return 11\n',doc='# Persistence\n\n`persist` retains FULL_DOC_'+ 'whole_'.repeat(2800)+'\n';writeFileSync(join(repo,'src/policy.py'),code);writeFileSync(join(repo,'README.md'),doc);
+ const git=(args:string[])=>execFileSync('git',['-c','core.hooksPath=/dev/null',...args],{cwd:repo,encoding:'utf8',env:{...process.env,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1'}}).trim();git(['init','-q']);git(['add','.']);git(['-c','user.name=Offline','-c','user.email=offline@example.invalid','commit','-qm','source']);
+ const registry=join(dir,'registry.json'),setup=new KnowledgeSetup({SYNQO_KNOWLEDGE_PYTHON:python!,SYNQO_KNOWLEDGE_REGISTRY:registry});app=createApplication({mode:'mock',outputDir:join(dir,'runs'),knowledgeSetup:setup});
+ const registered=await call(app,'/api/knowledge/build',{version:1,repositoryPath:repo,commitSha:git(['rev-parse','HEAD']),projectId:'full',repositoryId:'full',codePaths:['src/policy.py'],documents:['README.md']});assert.equal(registered.status,200,JSON.stringify(registered.data));const s=registered.data.snapshots[0];
+ const preview=await call(app,'/api/knowledge/preview',{version:1,snapshotId:s.snapshotId,sourceIds:s.sources.map((s:any)=>s.sourceId),query:'persist',purpose:'issue',topK:4,evidenceMode:'full'});assert.equal(preview.status,200,JSON.stringify(preview.data));const pack=preview.data.evidence.knowledge;assert.equal(pack.profile,'spine-hybrid-full-v1');assert.equal(pack.counts.packLimited,false);assert.deepEqual(pack.omitted,[]);assert.ok(pack.items.some((i:any)=>i.entityKind==='code'&&i.text.length>12000&&i.text.includes('FULL_CODE_')));assert.ok(pack.items.some((i:any)=>i.entityKind==='document'&&i.text.length>12000&&i.text.includes('FULL_DOC_')));assert.ok(knowledgePrompt(preview.data.evidence).length>18000);assert.equal(app.engine.sessions.size,0);
+ const r=JSON.parse(readFileSync(registry,'utf8')),entry=r.snapshots[0];writeFileSync(join(entry.directory,'full-pack.json'),canonicalJSON(pack));entry.packs=[{handle:'full-pack.json',sha256:sha256(canonicalJSON(pack))}];writeFileSync(registry,JSON.stringify(r));
+ const scope={contractVersion:'2.2.0',profile:'spine-hybrid-full-v1',projectId:s.projectId,snapshotId:s.snapshotId,manifestSha256:s.manifestSha256,scopeHash:s.scopeHash};
+ const rpc=(method:string,params:any)=>JSON.parse(execFileSync(python!,['-I','-B',resolve('scripts/knowledge/main.py'),'serve','--registry',registry],{input:JSON.stringify({jsonrpc:'2.0',id:'full',method:'knowledge.'+method,params})+'\n',encoding:'utf8',maxBuffer:16*1024*1024,timeout:20000,env:{PATH:process.env.PATH}}));
+ const resolved=rpc('resolve',{...scope,packSha256:pack.packSha256,evidenceIds:pack.items.map((i:any)=>i.evidenceId)});assert.deepEqual(resolved.result.items,pack.items);
+ const refused=rpc('retrieve',{...scope,sourceIds:s.sources.map((s:any)=>s.sourceId),query:'persist',purpose:'issue',semantic:'none',context:[],limits:{topK:4,deadlineMs:10000,maxItems:10000,maxPromptChars:1}});assert.equal(refused.error.data.code,'LIMIT_EXCEEDED');assert.equal(refused.result,undefined);
+ assert.equal(readFileSync(join(repo,'src/policy.py'),'utf8'),code);assert.equal(readFileSync(join(repo,'README.md'),'utf8'),doc);
 });

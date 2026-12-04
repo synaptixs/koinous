@@ -4441,3 +4441,46 @@ Spine knowledge hashes and Git status match their pre-work values. No provider m
 calls were made, and the user's manual live-test server was left untouched. Overall
 Synqo stays65%, accepted UKG stays100%, and enterprise/P6 comparative work remains
 deferred. This is a separately unestimated correction to the registration extension.
+
+### Full retrieved KG evidence — December4, 2026
+
+The user prefers completeness over excerpt budgets. The UI now defaults to full
+evidence through the separately versioned2.2.0/spine-hybrid-full-v1 profile, while
+compact2.1 and frozen2.0 contracts remain unchanged. Full mode retains all native
+candidates with exact available text, recovering oversized evidence directly from
+validated snapshot bytes at native provenance ranges. Existing immutable snapshots
+need no rebuild or mutation. Full validation refuses budget-omission entries and
+refuses the whole request on a resource limit; it never returns a silently shortened
+full success. Missing native end lines remain exact declaration-only evidence.
+
+The full immutable pack is preserved through personal targeted/full-discussion
+prompts, author/reviewer fake execution, saved replay and self-contained exports.
+Provider context acceptance is not certified by preview; no live model request was
+made. Enterprise SDK workers and activation gates remain deferred and unchanged.
+Full RPC output permits16MiB and prompt projection8Mi UTF-16 units; full exports
+permit128MiB and saved event/report reads128MiB/64MiB. Legacy retrieval/export caps
+remain. Backtick-heavy large Markdown exports avoid argument-list stack overflow.
+
+Native Spine search remains unchanged: up to50 primary symbols and50 associated
+doc references, with unknown total code matches. Full packs separately record
+native document returned/total/truncated standing and keep all located relationships
+between admitted entities. Independent prose retrieval, semantic embeddings and
+exhaustive internal traversal remain unsupported; full returned evidence is not an
+exhaustive repository-relevance claim.
+
+Actual registered Spine query: the previous4-excerpt preview becomes23 full excerpts
+with the same4-symbol search; all19 former omissions are retained. At50 symbols the
+profile retains81 excerpts (50 code,31 of31 associated docs), with zero Synqo
+omissions, observed through the real browser. Native result-limit status remains
+visible. Dedicated installed-runtime tests recover oversized code/doc text from a
+legacy snapshot, replay a saved2.2 pack exactly, and refuse insufficient full limits
+without a partial success. Fake collaborators receive exact full text; offline
+JSON/Markdown/HTML replay and tamper refusal pass.
+
+Full npm run check passed766 Node cases with0 skips, typechecking,33 guest Python
+cases and the standard knowledge/consumer suites. Separate installed3.76.0 knowledge
+21/21 and consumer33/33 pass; unchanged legacy U5 acceptance remains12/12 with the
+original case/oracle hashes. Spine and the existing manual-test app remain unchanged,
+with zero real discussions. This is a separately unestimated extension: overall
+Synqo65%, accepted UKG100%, P6 offline80%; enterprise and live comparative work stay
+deferred.

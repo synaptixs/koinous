@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import full_evidence
 
 from contract import (KnowledgeError, MAX_RESPONSE, PIN, SCHEMA, canonical, check_backend,
                       identity, require, sha, validate)
@@ -30,8 +31,9 @@ DEFAULT_LIMITS = {'topK': 8, 'deadlineMs': 10000, 'maxPromptChars': 18000, 'maxI
 TOOLS = ('docs_for', 'explain_symbol', 'blast_radius', 'regression_gaps', 'map_repo', 'file_insights', 'read_memory_bank')
 
 
-def scope(snapshot):
-    return {**snapshot.scope, 'contractVersion': VERSION, 'profile': PROFILE}
+def scope(snapshot, full=False):
+    return {**snapshot.scope, 'contractVersion': full_evidence.VERSION if full else VERSION,
+            'profile': full_evidence.PROFILE if full else PROFILE}
 
 
 def describe():
@@ -76,7 +78,7 @@ def association(snapshot, doc_id, target):
                 for e in snapshot.edges), 'INVALID_PROVENANCE')
 
 
-def relationships(snapshot, items):
+def relationships(snapshot, items, full=False):
     """Project native facts between admitted excerpt entities; no traversal/reranking."""
     ids = {i['nativeEntityId'] for i in items}
     by_path = {s['path']: k for k, s in snapshot.sources.items()}
@@ -98,18 +100,20 @@ def relationships(snapshot, items):
                'sourceId': source_id, 'line': prov.line, 'endLine': end}
         located[canonical(row)] = row
     rows = [located[k] for k in sorted(located)]
-    return rows[:100], {'totalLocated': len(rows), 'unresolved': unresolved, 'truncated': len(rows)>100}
+    return rows if full else rows[:100], {'totalLocated': len(rows), 'unresolved': unresolved, 'truncated': False if full else len(rows)>100}
 
 
 def validate_pack(snapshot, pack):
-    validate(pack, 'ConsumerPack', schema=CONSUMER_SCHEMA)
+    full = full_evidence.enabled(pack)
+    validate(pack, 'ConsumerPack', schema=full_evidence.FULL_SCHEMA if full else CONSUMER_SCHEMA)
     snapshot.check_scope(pack)
     check_backend(pack['backend'])
     require(pack['selectedSourceIds'] == sorted(snapshot.sources), 'SCOPE_DENIED')
     require(identity({k: v for k, v in pack.items() if k != 'packSha256'}) == pack['packSha256'], 'INVALID_PROVENANCE')
     ids = set()
     for item in pack['items']:
-        require(item == snapshot.items.get(item['evidenceId']), 'INVALID_PROVENANCE')
+        expected = full_evidence.exact_item(snapshot, item['nativeEntityId']) if full else snapshot.items.get(item['evidenceId'])
+        require(item == expected, 'INVALID_PROVENANCE')
         require(item['evidenceId'] not in ids, 'INVALID_PROVENANCE')
         ids.add(item['evidenceId'])
     require([v['evidenceId'] for v in pack['origin']] == [i['evidenceId'] for i in pack['items']], 'INVALID_PROVENANCE')
@@ -130,11 +134,18 @@ def validate_pack(snapshot, pack):
         require(nid in snapshot.nodes and nid not in retained and nid not in omitted, 'INVALID_PROVENANCE')
         node = snapshot.nodes[nid]
         require(node.provenance is not None and not node.external and not node.test, 'INVALID_PROVENANCE')
-        require((omission['reason'] == 'unavailable-excerpt') == (nid not in available), 'INVALID_PROVENANCE')
+        exists = full_evidence.exact_item(snapshot, nid) is not None if full else nid in available
+        require((omission['reason'] == 'unavailable-excerpt') == (not exists), 'INVALID_PROVENANCE')
+        require(not full or omission['reason'] != 'pack-budget', 'INVALID_PROVENANCE')
         omitted.add(nid)
     require(pack['counts']['returned'] == len(ids) <= pack['limits']['maxItems'], 'LIMIT_EXCEEDED')
+    if full:
+        docs = pack['counts']['nativeDocuments']
+        total = docs['total']
+        require(total is None or total >= docs['returned'], 'INVALID_PROVENANCE')
+        require(docs['truncated'] == (None if total is None else total > docs['returned']), 'INVALID_PROVENANCE')
     require(pack['counts']['nativeReturned'] <= pack['limits']['topK'], 'LIMIT_EXCEEDED')
-    require((pack['relationships'], pack['relationshipCounts']) == relationships(snapshot, pack['items']), 'INVALID_PROVENANCE')
+    require((pack['relationships'], pack['relationshipCounts']) == relationships(snapshot, pack['items'], full), 'INVALID_PROVENANCE')
     require(pack['eligibleAsContext'] == bool(ids), 'INVALID_PROVENANCE')
     require(pack['counts']['packLimited'] == any(x['reason'] == 'pack-budget' for x in pack['omitted']), 'INVALID_PROVENANCE')
     require(prompt_size(pack) <= pack['limits']['maxPromptChars'], 'LIMIT_EXCEEDED')
@@ -212,6 +223,7 @@ def run_spine(snapshot, params, deadline):
 
 def search(snapshot, params, *, runner=None):
     started = time.monotonic()
+    full = full_evidence.enabled(params)
     require(params['sourceIds'] == sorted(snapshot.sources), 'SCOPE_DENIED')
     deadline = started + params['limits']['deadlineMs'] / 1000
     native = (runner or run_spine)(snapshot, params, deadline)
@@ -264,7 +276,7 @@ def search(snapshot, params, *, runner=None):
     for call in calls[1:]:
         current_tool = call['tool']
         referenced(call.get('result', {}))
-    pack = {**scope(snapshot), 'sourceContractVersion': '2.0.0', 'backend': dict(PIN['backend']),
+    pack = {**scope(snapshot, full), 'sourceContractVersion': '2.0.0', 'backend': dict(PIN['backend']),
             'selectedSourceIds': sorted(snapshot.sources), 'query': params['query'], 'purpose': params['purpose'],
             'semantic': 'none', 'legsUsed': ['name', 'content', 'graph'], 'items': [], 'origin': [], 'omitted': [],
             'counts': {'returned': 0, 'nativeReturned': len(symbols), 'total': None, 'truncated': None,
@@ -274,8 +286,13 @@ def search(snapshot, params, *, runner=None):
             'limits': dict(params['limits']), 'contextTools': list(params['context']),
             'eligibleAsContext': False, 'packSha256': '0' * 64, 'relationships': [],
             'relationshipCounts': {'totalLocated': 0, 'unresolved': 0, 'truncated': False}}
+    if full:
+        total = result.get('doc_count')
+        require(total is None or type(total) is int and total >= len(docs), 'BACKEND_FAILURE')
+        pack['counts']['nativeDocuments'] = {'returned': len(docs), 'total': total,
+                                            'truncated': None if total is None else total > len(docs)}
     for nid, tool, role, related in candidates:
-        item = by_native.get(nid)
+        item = full_evidence.exact_item(snapshot, nid) if full else by_native.get(nid)
         reason = None
         if item is None:
             reason = 'unavailable-excerpt'
@@ -283,8 +300,9 @@ def search(snapshot, params, *, runner=None):
             pack['items'].append(deepcopy(item))
             pack['origin'].append({'evidenceId': item['evidenceId'], 'tool': tool, 'role': role, 'relatedToNativeEntityId': related})
             pack['counts']['returned'] = len(pack['items'])
-            pack['relationships'], pack['relationshipCounts'] = relationships(snapshot, pack['items'])
+            pack['relationships'], pack['relationshipCounts'] = relationships(snapshot, pack['items'], full)
             if len(pack['items']) > params['limits']['maxItems'] or prompt_size(pack) > params['limits']['maxPromptChars']:
+                require(not full, 'LIMIT_EXCEEDED')
                 pack['items'].pop(); pack['origin'].pop()
                 pack['counts']['returned'] = len(pack['items'])
                 pack['relationships'], pack['relationshipCounts'] = relationships(snapshot, pack['items'])
@@ -297,7 +315,7 @@ def search(snapshot, params, *, runner=None):
     validate_pack(snapshot, pack)
     require(time.monotonic() < deadline, 'TIMEOUT')
     # Diagnostics are native JSON text, outside deterministic pack identity (paths/time may vary).
-    return {**scope(snapshot), 'kind': 'evidence', 'pack': pack,
+    return {**scope(snapshot, full), 'kind': 'evidence', 'pack': pack,
             'diagnostics': {'nativeResultsJson': json.dumps(calls, ensure_ascii=False, allow_nan=False),
                             'toolCalls': len(calls), 'guard': native['guard'], 'sessionPolicy': 'one controlled MCP session per request'},
             'latencyMs': int((time.monotonic() - started) * 1000), 'modelsCalled': 0}
@@ -308,24 +326,29 @@ def dispatch(adapter, request):
     definition = {'knowledge.describe': 'ConsumerDescribe', 'knowledge.retrieve': 'ConsumerSearch',
                   'knowledge.resolve': 'ConsumerResolve'}.get(method)
     require(definition is not None, 'UNSUPPORTED_CAPABILITY')
-    validate(request, definition, schema=CONSUMER_SCHEMA)
+    full = full_evidence.enabled(request.get('params', {}))
+    validate(request, definition, schema=full_evidence.FULL_SCHEMA if full else CONSUMER_SCHEMA)
     if method == 'knowledge.describe':
-        return describe()
+        result = describe()
+        if full:
+            result.update(contractVersion=full_evidence.VERSION, profile=full_evidence.PROFILE,
+                          limits={'topK': 50, 'deadlineMs': 10000, 'maxPromptChars': full_evidence.MAX_CHARS, 'maxItems': 10000})
+        return result
     params = request['params']
     snapshot = adapter.snapshots.get(params['snapshotId'])
     require(snapshot is not None, 'SCOPE_DENIED')
     snapshot.check_scope(params)
     if method == 'knowledge.resolve':
         pack = adapter.packs.get((params['snapshotId'], params['packSha256']))
-        require(pack is not None and pack.get('contractVersion') == VERSION, 'SNAPSHOT_MISMATCH')
+        require(pack is not None and pack.get('contractVersion') == (full_evidence.VERSION if full else VERSION), 'SNAPSHOT_MISMATCH')
         validate_pack(snapshot, pack)
         items = {i['evidenceId']: i for i in pack['items']}
         require(set(params['evidenceIds']) <= set(items), 'SCOPE_DENIED')
-        return {**scope(snapshot), 'kind': 'resolved', 'packSha256': pack['packSha256'],
+        return {**scope(snapshot, full), 'kind': 'resolved', 'packSha256': pack['packSha256'],
                 'items': [deepcopy(items[e]) for e in params['evidenceIds']]}
     require(sum(1 for key in adapter.packs if key[0] == params['snapshotId']) < 32, 'LIMIT_EXCEEDED')
     result = search(snapshot, params)
-    require(len(canonical(result)) <= MAX_RESPONSE - 128, 'LIMIT_EXCEEDED')
+    require(len(canonical(result)) <= (full_evidence.MAX_RESPONSE if full else MAX_RESPONSE) - 128, 'LIMIT_EXCEEDED')
     pack = result['pack']
     adapter.packs[(params['snapshotId'], pack['packSha256'])] = deepcopy(pack)
     return result

@@ -8,7 +8,7 @@ import type {SnapshotView,KnowledgePresentation} from './knowledge-view.ts';
 import type {Evidence} from './core.ts';
 import {freezeData} from './knowledge-pack.ts';
 
-export type PreviewRequest={version:1;snapshotId:string;sourceIds:string[];query:string;purpose:string;topK:number};
+export type PreviewRequest={version:1;snapshotId:string;sourceIds:string[];query:string;purpose:string;topK:number;evidenceMode?:'compact'|'full'};
 export type PreparedKnowledge={evidence:Evidence;presentation:KnowledgePresentation};
 const fail=():never=>{throw Error('Knowledge preview unavailable or changed. Preview the selected scope again, or turn Knowledge off.');};
 export class KnowledgeSetup {
@@ -30,7 +30,8 @@ export class KnowledgeSetup {
   return this.registry.manage(action,value,bounded);
  }
  private request(value:any,snapshots:SnapshotView[]):{request:PreviewRequest;snapshot:SnapshotView} {
-  if(!value||Object.keys(value).sort().join(',')!=='purpose,query,snapshotId,sourceIds,topK,version'||value.version!==1||typeof value.query!=='string'||!value.query.trim()||value.query.length>6000||!['idea','enhancement','gap','issue'].includes(value.purpose)||!Number.isInteger(value.topK)||value.topK<1||value.topK>20)return fail();
+  const fields=['purpose','query','snapshotId','sourceIds','topK','version'];if(value&&Object.hasOwn(value,'evidenceMode'))fields.push('evidenceMode');
+  if(!value||Object.keys(value).sort().join(',')!==fields.sort().join(',')||(value.evidenceMode!==undefined&&!['compact','full'].includes(value.evidenceMode))||value.version!==1||typeof value.query!=='string'||!value.query.trim()||value.query.length>6000||!['idea','enhancement','gap','issue'].includes(value.purpose)||!Number.isInteger(value.topK)||value.topK<1||value.topK>(value.evidenceMode==='full'?50:20))return fail();
   const snapshot=snapshots.find(s=>s.snapshotId===value.snapshotId);if(!snapshot||canonicalJSON(value.sourceIds)!==canonicalJSON(snapshot.sources.map(s=>s.sourceId)))return fail();
   return {snapshot,request:structuredClone(value)};
  }
@@ -39,7 +40,8 @@ export class KnowledgeSetup {
   signal.throwIfAborted();this.prune();if(this.busy||this.pending.size>=8)return fail();this.busy=true;
   try {
    const {request,snapshot}=this.request(value,await this.catalog(signal));
-   const params={contractVersion:'2.1.0',profile:'spine-hybrid-v1',projectId:snapshot.projectId,snapshotId:snapshot.snapshotId,manifestSha256:snapshot.manifestSha256,scopeHash:snapshot.scopeHash,sourceIds:request.sourceIds,query:request.query,purpose:request.purpose,semantic:'none',context:[],limits:{topK:request.topK,deadlineMs:10000,maxPromptChars:18000,maxItems:20}};
+   const full=request.evidenceMode==='full';
+   const params={contractVersion:full?'2.2.0':'2.1.0',profile:full?'spine-hybrid-full-v1':'spine-hybrid-v1',projectId:snapshot.projectId,snapshotId:snapshot.snapshotId,manifestSha256:snapshot.manifestSha256,scopeHash:snapshot.scopeHash,sourceIds:request.sourceIds,query:request.query,purpose:request.purpose,semantic:'none',context:[],limits:{topK:request.topK,deadlineMs:10000,maxPromptChars:full?8*1024*1024:18000,maxItems:full?10000:20}};
    const [result]=await this.worker(this.env,[{id:'preview',method:'knowledge.retrieve',params}],signal);
    signal?.throwIfAborted();const evidence=checkedKnowledge(result,params),presentation=presentationFor(snapshot,evidence);
    const handle=randomUUID(),expiresAt=this.now()+5*60*1000,prepared=freezeData({evidence,presentation});

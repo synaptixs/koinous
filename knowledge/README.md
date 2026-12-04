@@ -1,7 +1,7 @@
 # Local Unified Knowledge Graph adapter
 
 The local worker supports immutable snapshots under frozen **Knowledge Contract2.0.0**
-and an explicit **2.1.0 / spine-hybrid-v1** consumer of **synaptixs-spine==3.76.0**. It is an optional local CLI,
+and an explicit **2.1.0 / spine-hybrid-v1** consumer plus **2.2.0 / spine-hybrid-full-v1** full evidence, using **synaptixs-spine==3.76.0**. It is an optional local CLI,
 available through optional local web setup as well as CLI configuration; it preserves the existing published-PKG v1 path.
 No model, provider login, semantic embedding, research or install runs automatically.
 
@@ -595,3 +595,50 @@ The equivalent explicit CLI now also supports:
 Repeat --code to replace the default code scope and --doc to replace default docs;
 --no-docs is explicit and cannot be combined with --doc. Existing CLI defaults and
 the2.0/2.1 wire identifiers remain unchanged.
+
+## Full retrieved evidence (2.2)
+
+The UI defaults to **Full** evidence and50 native symbol matches. Compact retains
+the explicitly versioned2.1 legacy behavior. Full uses
+`contractVersion: "2.2.0"` and `profile: "spine-hybrid-full-v1"`; the owning
+[full schema](full-consumer-contract.schema.json) preserves frozen2.0/2.1 schemas.
+The app preview request adds `evidenceMode: "full"`; absent mode retains compact
+compatibility for existing clients. Changing detail invalidates a prior preview.
+
+Full retains every native candidate with available evidence, without12,000-character
+excerpt rejection or18,000-character pack-budget omissions. It recovers formerly
+oversized excerpts directly from validated snapshot bytes and exact native ranges,
+so existing registered snapshots need no rebuild or mutation. Missing code end-line
+facts still permit only the declaration line; no span is guessed. Empty files have
+no citation text and remain explicitly unavailable. Full mode also retains all
+located native relationships between the admitted entities.
+
+This is full **returned evidence**, not exhaustive repository relevance. Spine's
+public search still caps primary results at50 and associated document references
+at50. Full counts record native document returned/total/truncated values (null when
+unknown); code totals/internal traversal coverage remain unknown. Source revision
+and selection, unsupported languages, associated-doc-only retrieval and disabled
+semantic embeddings remain unchanged. The imported Spine generation is not made
+current merely by using full evidence.
+
+The same complete immutable evidence is available to all selected participants when
+the user explicitly starts a discussion. Synqo does not silently shorten it for a
+model; provider context limits still apply and provider acceptance is not verified
+by an offline preview. No model request is made by retrieval. Fake-collaborator
+tests verify exact full text through author/reviewer prompts, saved replay and
+exports; no live full-context model acceptance is claimed.
+
+Whole-request resource bounds remain: up to8Mi UTF-16 code units in the prompt
+projection,16MiB full-profile RPC output, and the existing source/graph bounds. A
+resource-limit failure refuses the entire preview and reports that nothing was
+clipped or dispatched; it cannot return a budget-trimmed full success. Full saved
+events/report reads permit128MiB/64MiB, and full-profile exports permit128MiB.
+Legacy exports retain4MiB and compact RPC evidence retains256KiB. These are process
+resource ceilings, not a monetary or token budget. The10-second native retrieval
+deadline and30-second worker deadline remain unchanged.
+
+For the registered Spine snapshot, the same4-symbol query now retains23 excerpts
+(including all19 previously omitted). With50 symbol matches it retains81 excerpts
+(50 code and31 of31 associated documents), with no Synqo omissions. The backend
+result-limit flag remains visible; no search-quality or exhaustive-coverage claim
+follows from these functional checks.

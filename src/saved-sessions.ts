@@ -46,7 +46,7 @@ export class SavedSessions {
   return {paths,truncated};
  }
  private restore(id:string,path:string):Session {
-  const raw=this.read(join(path,'events.jsonl'),8*1024*1024);
+  const raw=this.read(join(path,'events.jsonl'),128*1024*1024);
   const events:Event[]=raw.trim().split('\n').map(line=>JSON.parse(line));
   requireValue(events.length>1&&events.length<=1000);
   requireValue(events.every((e,i)=>e&&typeof e==='object'&&e.seq===i+1&&typeof e.type==='string'&&typeof e.at==='string'&&Number.isFinite(Date.parse(e.at))));
@@ -81,7 +81,7 @@ export class SavedSessions {
    spendKnownUSD:typeof last.spendKnownUSD==='number'?last.spendKnownUSD:0,spendIncomplete:last.spendIncomplete!==false,
    participants:configured?.agents as Session['participants'],selection:configured?.selection as Session['selection'],
    events,entries:entries as unknown as Session['entries'],interventions:[],cancel:new AbortController(),
-   outcome:assessed?.outcome as Session['outcome'],report:this.read(join(path,'report.md'),2*1024*1024),
+   outcome:assessed?.outcome as Session['outcome'],report:this.read(join(path,'report.md'),64*1024*1024),
    ...(grounding?{evidence:{snapshotId:String(grounding.snapshotId),hash:String(grounding.sha256),items:[],source:'file' as const}}:{})};
   {
    const snapshots=events.filter(e=>e.type==='evidence.snapshot');requireValue(snapshots.length<=1);
