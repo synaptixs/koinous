@@ -3,13 +3,13 @@
   "status": "frozen-design-not-deployed",
   "transport": "local-stdio-jsonrpc-2.0",
   "adapterImplementation": "U1-not-built",
-  "requirement": "synaptixs-spine==3.74.1",
+  "requirement": "synaptixs-spine==3.76.0",
   "backend": {
     "distribution": "synaptixs-spine",
-    "version": "3.74.1",
-    "knowledgeFingerprint": "87a9637c1c129c45162bed0a8af254e1afb1b895ed6a3c6f312c85d61f1539a1"
+    "version": "3.76.0",
+    "knowledgeFingerprint": "51c6f6bd3b8e1889156fffa09fbeda12ac219d039c5d16667601ba12650bbbc1"
   },
-  "referenceSourceCommit": "409e8faa5ca7f81844c7dd185720891b6e716913",
+  "referenceSourceCommit": "5149b6e4ceba01ebee269722faa31cb7f2a8a63a",
   "knowledgeModulesSha256": {
     "pkg/hybrid.py": "fb56f7c029ee0cef5d4a177a91dfe289c6e0752cef54864a77e9423dfbda3396",
     "pkg/bm25.py": "df7f25421fe46e8d1aff9d25a4eb0f21265bd8a1717519d1f98b308615c06842",
@@ -17,9 +17,12 @@
     "pkg/embed.py": "91967d0efb04744c9cb0f7f52f3d8bf5a85c599416eacfcb85e6a46fc643af8f",
     "pkg/persistence.py": "ca0060f1640edd5227f1c28c177bc422bf84bb51e3f372471e219820a7a5020b",
     "pkg/doc_source.py": "99b908c7dadcc30daf86b977d18a5b40c985eeb6342d4157a5c1e837d5230c0e",
-    "pkg/doc_link.py": "65b7065ada329b9c6c8b27fee3a252d7096484522db790cc10cfb30a51588ab7",
+    "pkg/doc_link.py": "7decc9a4b4dd673eefe24e1c9f3c797ffd59ee76e5f6b373afdb9c522a7109ba",
     "pkg/facts.py": "8041a7817a998f7a3775d078d8c8016089cc1857bad40c66389fe7eef3564bc0",
-    "pkg/store.py": "77f1cc041ed3a7122e74916eb9b38a780c52cf84cb445aab7e69ecebd1f9a0cd"
+    "pkg/store.py": "9d6d7d0e36b67c7b34a1622b99e7431abfa1a61fea9963187049eda5aa567088",
+    "pkg/extractor.py": "6ade1eab4f944f6faaee08bed9ff1edff83cf0c4422ac0895886f7756001bccb",
+    "pkg/python_reexport.py": "110946c6afae888fd701fc981814f3019417487b235fd9f66c0a4dca8eadee2b",
+    "pkg/python_receivers.py": "9ab6edcbe1567dc31faa53652bd106ff07372f21103a1a372b188c2e3ae2de03"
   },
   "nativeFactsFormatVersion": 5,
   "readOnly": true,
@@ -34,5 +37,12 @@
     "deadlineMs": 10000,
     "maxPromptChars": 18000
   },
-  "modelCallsPermitted": false
+  "modelCallsPermitted": false,
+  "compatibleSavedBackends": [
+    {
+      "distribution": "synaptixs-spine",
+      "version": "3.74.1",
+      "knowledgeFingerprint": "87a9637c1c129c45162bed0a8af254e1afb1b895ed6a3c6f312c85d61f1539a1"
+    }
+  ]
 }

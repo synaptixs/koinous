@@ -173,7 +173,7 @@ missing coverage count as gaps, never consensus. No P2/P5 completion is implied.
 
 The trusted-workstation UI uses only operator-registered snapshots with the existing
 absolute `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` configuration.
-The interpreter must satisfy the frozen3.74.1 version and module fingerprint; a
+The interpreter must satisfy the frozen3.76.0 version and twelve-module fingerprint; a
 matching version alone is insufficient. No setup action installs or upgrades it.
 `SYNQO_KNOWLEDGE_REQUEST_FILE` remains the legacy direct-configured request input;
 UI previews use their own explicit query and complete registered source set.
@@ -193,3 +193,14 @@ Saved citations and Markdown/JSON/standalone HTML exports require no live regist
 worker, checkout, credentials or network. Exported files include selected private
 excerpts and recorded provenance; store them accordingly. Original reports remain
 unchanged. Export size above4MiB fails visibly rather than dropping evidence.
+
+## Knowledge runtime upgrade to3.76.0
+
+Install requirements-knowledge.txt into a new isolated environment using the existing
+operator-run setup. No request performs installs or upgrades. Build fresh snapshot
+directories from exact committed code/document revisions, and register their newly
+reported identities. Old3.74.1 registered snapshots are refused by the3.76.0 worker;
+do not change their manifest backend, reuse their cache identity or overwrite them.
+Keep old artifacts for audit/rollback. Existing saved discussions need no rebuild:
+the exact reviewed3.74.1 backend identity remains accepted for saved pack validation,
+reopen and export, while all new retrieval uses the strict current profile.

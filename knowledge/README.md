@@ -1,13 +1,13 @@
 # Local Unified Knowledge Graph adapter
 
 The local worker supports immutable snapshots under frozen **Knowledge Contract2.0.0**
-and an explicit **2.1.0 / spine-hybrid-v1** consumer of **synaptixs-spine==3.74.1**. It is an optional local CLI,
+and an explicit **2.1.0 / spine-hybrid-v1** consumer of **synaptixs-spine==3.76.0**. It is an optional local CLI,
 available through optional local web setup as well as CLI configuration; it preserves the existing published-PKG v1 path.
 No model, provider login, semantic embedding, research or install runs automatically.
 
 The four stdio methods are `knowledge.describe`, `knowledge.snapshot`,
 `knowledge.retrieve` and `knowledge.resolve`. The worker validates its exact Spine
-version and nine knowledge-module hashes before loading anything. The canonical
+version and twelve knowledge-module hashes before loading anything. The canonical
 manifest pins the extraction/parser fingerprint used to create the snapshot; replay
 uses its saved facts without re-extracting under a different parser environment. An ambient older CLI is never substituted.
 The frozen [contract](CONTRACT.md), [schema](knowledge-contract.schema.json) and
@@ -155,7 +155,7 @@ checks establish integrity and compatibility, not semantic or recommendation qua
 ## Spine hybrid consumer (2.1)
 
 Use the same registered snapshots and pinned interpreter. The optional requirements
-now include Spine's `mcp` extra at the same3.74.1 version; no semantic extra or model
+now include Spine's `mcp` extra at the same3.76.0 version; no semantic extra or model
 is installed. Node and the existing pinned `@modelcontextprotocol/sdk` dependency must
 be available. This consumer currently requires a POSIX host for process-group cleanup.
 `knowledge.describe` reports unsupported platforms and missing runtime components; search never
@@ -278,7 +278,7 @@ Do not combine these settings with EVIDENCE_FILE or published-PKG/MCP settings: 
 configuration refuses rather than choosing precedence or falling back. Changing the
 file only affects future discussions. The whole file is read once per session.
 
-The fixed worker verifies the pinned3.74.1 runtime and registered source scope, then
+The fixed worker verifies the pinned3.76.0 runtime and registered source scope, then
 performs one U2 retrieval. The app validates the shared schema, canonical pack hash,
 backend identity, excerpt hashes, request scope/limits and guard audit. No credentials
 are forwarded to the worker. Missing config/dependencies, empty context, invalid
@@ -450,7 +450,26 @@ These are functional integrity/UI/compatibility checks. U5 independent acceptanc
 any separately authorized model pilot remain distinct gates.
 
 
-## Independent acceptance U5
+## Independent acceptance U5 — current3.76.0 result
+
+The December4 rerun passed all12 unchanged gold/boundary cases and all4 public
+HTTP lifecycle cases. The original seven selected source files, hand-labelled
+oracle, queries, top8 bound and case definitions were preserved. The namespace
+checkout-to-reservation CALLS edge now reaches the source-owned Function; both
+required declarations appear in the unchanged query (checkout rank1, reservation
+rank3). This closes U5 for the supported2.1/spine-hybrid-v1 profile, with no model
+pilot or recommendation-quality claim. Independent prose-only retrieval and strict
+internal traversal remain unsupported; strict2.0 correctly refuses those requests.
+
+Synqo now pins released3.76.0 and twelve module hashes, including extraction/import
+resolution. New live snapshots require that exact backend identity. Old3.74.1
+snapshot directories must be rebuilt into new directories, never relabelled or
+modified. Saved3.74.1 discussion packs remain readable/exportable through the exact
+reviewed legacy backend identity in runtime-pin.json; arbitrary versions or changed
+fingerprints are refused. This compatibility does not enable old live runtimes.
+The original frozen U0 fixture messages are retained unchanged.
+
+### Historical December2 result on3.74.1
 
 The independent offline acceptance run freezes hand-labelled source/query cases
 before retrieval and checks source bytes, hashes and locators through public RPC/HTTP

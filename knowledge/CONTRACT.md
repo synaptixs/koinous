@@ -6,6 +6,20 @@ thin read-only adapter; no copied retrieval implementation or competing graph st
 This freezes the interface and runtime requirements, not a deployed adapter. U1/U2
 implement it. No global MCP config, dependency or product-source changes in this task.
 
+## Runtime-profile revision — December4, 2026
+
+The active reviewed runtime profile is now synaptixs-spine==3.76.0. This explicitly
+supersedes the original3.74.1 runtime pin below without changing the2.0 source or
+2.1 consumer wire identifiers. runtime-pin.json records the current exact version,
+twelve source-module hashes and official reference commit. The additional extractor,
+re-export and receiver hashes include the namespace-binding fix. Live workers and
+registered snapshots accept only the current identity; rebuild old snapshots rather
+than changing their manifests. Backend schema version alternatives also retain the
+reviewed3.74.1 identity for archived saved packs; app validation checks the complete
+identity against compatibleSavedBackends. Archived discussion replay/export is
+independent of a live runtime. Arbitrary backend versions/fingerprints remain invalid.
+The original U0 decision and messages below remain historical design evidence.
+
 ## Ownership and transport
 
 Spine owns extraction, native graph facts, source-text recipes, BM25, graph ranking,

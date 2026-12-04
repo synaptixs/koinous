@@ -46,10 +46,13 @@ class SnapshotCases(unittest.TestCase):
         shutil.copytree(FIXTURE / 'source', self.bundle / 'sources/repo')
         shutil.copytree(FIXTURE / 'artifacts', self.bundle / 'artifacts')
         self.manifest = json.loads((FIXTURE / 'manifest.json').read_text())
+        # Preserve frozen U0 messages; adapt only this active-runtime test copy.
+        self.manifest['backend'] = deepcopy(PIN['backend'])
         for source in self.manifest['sources']:
             source['rootId'] = 'repo'
         self.manifest['indexes']['sourceSetSha256'] = identity(self.manifest['sources'])
         self.pack = json.loads((FIXTURE / 'messages/retrieve-response.json').read_text())['result']['pack']
+        self.pack['backend'] = deepcopy(PIN['backend'])
         self.reseal_manifest()
         self.reseal_pack()
         self.registry = self.root / 'registry.json'
@@ -263,10 +266,17 @@ class SnapshotCases(unittest.TestCase):
             self.rejected('INVALID_REQUEST', lambda: parse(raw))
         self.rejected('INVALID_REQUEST', lambda: canonical({'x': 9007199254740992}))
 
+    def test_profile_pins_the_namespace_fix_and_refuses_old_live_backend(self):
+        self.assertEqual(PIN['backend']['version'], '3.76.0')
+        self.assertTrue({'pkg/extractor.py', 'pkg/python_reexport.py', 'pkg/python_receivers.py'} <= set(PIN['knowledgeModulesSha256']))
+        from contract import check_backend
+        old = json.loads((FIXTURE / 'manifest.json').read_text())['backend']
+        self.rejected('VERSION_MISMATCH', lambda: check_backend(old))
+
     def test_runtime_version_and_module_pin_refuse_before_spine_import(self):
         with patch('importlib.metadata.version', return_value='3.30.0'):
             self.rejected('VERSION_MISMATCH', SpineBackend)
-        with patch('importlib.metadata.version', return_value='3.74.1'), patch('importlib.util.find_spec', return_value=SimpleNamespace(origin=str(self.root / '__init__.py'))):
+        with patch('importlib.metadata.version', return_value=PIN['backend']['version']), patch('importlib.util.find_spec', return_value=SimpleNamespace(origin=str(self.root / '__init__.py'))):
             self.rejected('BUILD_MISMATCH', SpineBackend)
 
 

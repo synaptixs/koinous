@@ -218,3 +218,15 @@ test('installed pinned worker lists manifest sources and previews exact code/doc
  assert.deepEqual(validatePresentation(preview.presentation,preview.evidence),preview.presentation);assert.equal(setup.consume({version:1,handle:preview.handle,request}).evidence.hash,preview.evidence.hash);
  setup.clear();
 });
+
+test('archived 3.74.1 knowledge reopens and exports after the runtime upgrade without accepting arbitrary backends',async t=>{
+ const f=fixture(t);f.p.backend=JSON.parse(readFileSync(new URL('./fixtures/ukg/manifest.json',import.meta.url),'utf8')).backend;const evidence=f.seal();
+ const engine=new Engine(()=>adapters(s),f.dir,undefined,async()=>evidence);
+ const s=engine.create('Review archived evidence',3,{providers:[...selection.providers],models:selection.models},{workflowMode:'targeted',author:'claude',grounding:'configured'});
+ await engine.run(s);assert.equal(s.status,'completed');const saved=new SavedSessions(f.dir).load(s.id)!;assert.ok(saved);
+ assert.equal(saved.evidence!.knowledge!.backend.version,'3.74.1');assert.equal(saved.evidence!.hash,evidence.hash);
+ assert.ok(standaloneReport(saved,saved.report!).includes('3.74.1'));assert.deepEqual(savedKnowledge(saved)!.evidence,evidence);
+ for(const edit of [(p:any)=>{p.backend.version='3.75.0';},(p:any)=>{p.backend.knowledgeFingerprint='f'.repeat(64);}]){
+  const bad=structuredClone(f.p);edit(bad);const {packSha256:_,...unsigned}=bad;bad.packSha256=sha256(canonicalJSON(unsigned));assert.throws(()=>knowledgeEvidence(bad));
+ }
+});

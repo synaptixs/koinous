@@ -17,7 +17,7 @@ from worker import Adapter, serve
 
 
 def main():
-    parser = argparse.ArgumentParser(description='synqo read-only knowledge adapter (Spine3.74.1; no models)')
+    parser = argparse.ArgumentParser(description='synqo read-only knowledge adapter (Spine3.76.0; no models)')
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('build', help='Create a new snapshot from committed Git objects, outside request processing')
     build.add_argument('--repo', type=Path, required=True)

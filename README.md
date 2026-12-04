@@ -382,6 +382,6 @@ remain available without obscuring the everyday setup and workflow above.
 ### Optional local knowledge snapshots
 
 The [Unified Knowledge Graph adapter](knowledge/README.md) can build and reopen
-content-pinned code/document snapshots using Spine3.74.1 with no model calls.
-U1 provides the read-only local CLI; unified retrieval and web UI integration remain
-later roadmap phases. Existing demo/live setup is unchanged.
+content-pinned code/document snapshots using pinned Spine3.76.0 with no model calls.
+Optional local web setup previews the exact pack used by collaboration; saved
+citations and exports remain available offline. Existing demo/live setup is unchanged.
