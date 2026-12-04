@@ -16,7 +16,7 @@ const need=(ok:unknown,message='The graph could not be registered. Check its sna
 const keys=(v:any,want:string[])=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...want].sort().join(',');
 const absolute=(v:unknown):v is string=>typeof v==='string'&&v.length<=4096&&isAbsolute(v)&&!v.includes('\0');
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
-const paths=(v:unknown,empty:boolean):v is string[]=>Array.isArray(v)&&(empty||v.length>0)&&v.length<=1000&&new Set(v).size===v.length&&v.every(p=>typeof p==='string'&&p.length<=512&&p.length>0&&!isAbsolute(p)&&!/[\\\x00-\x1f]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..'));
+const paths=(v:unknown,empty:boolean):v is string[]=>Array.isArray(v)&&(empty||v.length>0)&&v.length<=10000&&new Set(v).size===v.length&&v.every(p=>typeof p==='string'&&p.length<=512&&p.length>0&&!isAbsolute(p)&&!/[\\\x00-\x1f]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..'));
 async function boundedRead(path:string,limit:number):Promise<string>{
  const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW);
  try{need((await file.stat()).isFile());const data=Buffer.alloc(limit+1);let size=0;
@@ -91,12 +91,28 @@ export class KnowledgeRegistry {
    try{const current=await lstat(file+'.lock');if(current.ino===lockIdentity.ino&&current.dev===lockIdentity.dev)await unlink(file+'.lock');}catch{/* Never remove another writer's lock. */}
   }
  }
+ private async buildDirectory(repository:string){
+  const storage=this.env.SYNQO_KNOWLEDGE_SNAPSHOT_DIR??join(dirname(this.file()),'snapshots');need(absolute(storage));
+  repository=await realpath(repository);
+  need(!inside(repository,await futurePath(storage))&&!inside(repository,await futurePath(this.file())),'Snapshot storage and registry must be outside the source repository.');
+  await mkdir(storage,{recursive:true,mode:0o700});const stat=await lstat(storage);need(stat.isDirectory()&&!stat.isSymbolicLink()&&(stat.mode&0o077)===0,'Snapshot storage must be a private directory outside the source repository.');
+  return mkdtemp(join(storage,'build-'));
+ }
  async manage(action:'inspect'|'register'|'build',value:unknown,signal:AbortSignal){
   this.file();need(!this.busy,'Wait for the current knowledge operation to finish.');signal.throwIfAborted();this.busy=true;
   try{
    const v=value as any;need(v?.version===1&&Buffer.byteLength(JSON.stringify(v))<=128*1024);
    if(action==='register'){
-    need(keys(v,['version','directory'])&&absolute(v.directory));return await this.append(v.directory,signal);
+    need(keys(v,['version','directory'])&&absolute(v.directory));
+    const stat=await lstat(v.directory);need(stat.isDirectory()&&!stat.isSymbolicLink());
+    try{await lstat(join(v.directory,'manifest.json'));return await this.append(v.directory,signal);}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+    const directory=await realpath(v.directory),job=await this.buildDirectory(dirname(directory));let retained=false;
+    try{
+     const output=join(job,'snapshot'),result=await this.command(this.env,{action:'import-spine',directory,output},signal);
+     const info=result?.import;need(info?.kind==='spine-generated-knowledge'&&/^[a-f0-9]{40}$/.test(info.sourceCommit)&&/^[0-9]+\.[0-9]+\.[0-9]+$/.test(info.generatedBySpine)&&Number.isInteger(info.documents)&&info.documents>0&&info.documents<=10000&&typeof info.staleAgainstHead==='boolean');
+     signal.throwIfAborted();const registered=await this.append(output,signal);retained=registered.added;
+     return {...registered,import:{kind:info.kind,sourceCommit:info.sourceCommit,generatedBySpine:info.generatedBySpine,documents:info.documents,staleAgainstHead:info.staleAgainstHead}};
+    }finally{if(!retained)await rm(job,{recursive:true,force:true});}
    }
    if(action==='inspect'){
     need(keys(v,['version','repositoryPath','commitSha'])&&absolute(v.repositoryPath)&&(v.commitSha==='HEAD'||/^[a-f0-9]{40}$/.test(v.commitSha)));
@@ -105,11 +121,7 @@ export class KnowledgeRegistry {
     need(result.defaultCodePaths.every((p:string)=>result.codePaths.includes(p))&&result.defaultDocumentPaths.every((p:string)=>result.documentPaths.includes(p)));return result;
    }
    need(keys(v,['version','repositoryPath','commitSha','projectId','repositoryId','documents','codePaths'])&&absolute(v.repositoryPath)&&/^[a-f0-9]{40}$/.test(v.commitSha)&&id(v.projectId)&&id(v.repositoryId)&&paths(v.documents,true)&&paths(v.codePaths,false));
-   const storage=this.env.SYNQO_KNOWLEDGE_SNAPSHOT_DIR??join(dirname(this.file()),'snapshots');need(absolute(storage));
-   const repository=await realpath(v.repositoryPath);
-   need(!inside(repository,await futurePath(storage))&&!inside(repository,await futurePath(this.file())),'Snapshot storage and registry must be outside the source repository.');
-   await mkdir(storage,{recursive:true,mode:0o700});const stat=await lstat(storage);need(stat.isDirectory()&&!stat.isSymbolicLink()&&(stat.mode&0o077)===0,'Snapshot storage must be a private directory outside the source repository.');
-   const job=await mkdtemp(join(storage,'build-'));let retained=false;
+   const job=await this.buildDirectory(v.repositoryPath);let retained=false;
    try{
     const output=join(job,'snapshot');await this.command(this.env,{action:'build',repositoryPath:v.repositoryPath,commitSha:v.commitSha,projectId:v.projectId,repositoryId:v.repositoryId,documents:v.documents,codePaths:v.codePaths,output},signal);
     signal.throwIfAborted();const result=await this.append(output,signal);retained=result.added;return result;

@@ -200,9 +200,12 @@ inputs exclude generated episteme, so it does not silently consult the live chec
 `map_repo` supplies project context from the admitted source graph.
 
 Each retrieval creates one private materialized view from verified in-memory source
-bytes and one owned MCP session. Calls within it reuse Spine's native graph/cache.
-The native path-based API may extract this view; its cold cost is included in latency.
-No cross-request warm-cache claim is made. Session and scratch files are cleaned
+bytes and one owned MCP session. The owned launch guard binds Spine's public fact
+loaders to validated frozen native facts, with a code-only store and a separate
+linked-document store. Native MCP tools, HybridRetriever, ranking and document lookup
+remain Spine-owned; main search does not re-extract the source. Untraced-call context
+tools may still analyze the private copy. No cross-request warm-cache claim is made.
+Session and scratch files are cleaned
 up afterward. The user's global Spine server is never reconfigured or terminated.
 SIGTERM/SIGINT cancels the CLI worker and cleans its owned transport group.
 
@@ -509,20 +512,44 @@ different projects/repositories or revisions. The selector shows project, reposi
 commit and snapshot identity. Each discussion still uses one selected snapshot;
 registration does not join repositories or retrieve new evidence automatically.
 
-**Register existing:** enter an absolute Synqo snapshot folder containing its
-manifest, native graph, excerpts and pinned source bytes. The pinned worker validates
-all artifacts and backend identity before the registry changes. A raw Spine export
-without these source/revision bindings is not silently accepted; use the build flow.
+**Register existing Spine knowledge:** enter the absolute existing folder, for example
+`/path/to/repository/episteme`. It must sit directly in its local Git
+repository and contain Spine-generated Markdown with a valid generation stamp in
+README.md. Synqo copies the existing pages unchanged, reads committed source at that
+stamp and indexes it with the pinned Spine runtime. It never regenerates the pages
+or changes the source checkout. A generation older than HEAD is shown explicitly;
+search uses the recorded generation commit, including when working files differ.
+The generating Spine version is historical provenance, distinct from the pinned
+runtime used now. A missing source commit, unsupported files or symlinks are refused.
+
+Spine's episteme is a generated representation, not lossless native fact interchange.
+Synqo imports those documents without inferring graph edges from their prose. Native
+Spine indexing supplies the code graph and unambiguous document associations. In the
+private immutable bundle, copied pages use spine-knowledge/ with their relative
+layout unchanged; import-report.json records the original directory mapping, stamp,
+generator version and HEAD comparison. The copied README preserves the original stamp
+and every page has its exact content hash. This explicit copy avoids Spine's intended
+exclusion of its own generated episteme from repository extraction. Independent
+prose-only retrieval remains unsupported; imported pages are associated evidence.
+
+**Register existing Synqo snapshot:** enter a folder containing its manifest, native
+graph, excerpts and pinned source bytes. The pinned worker validates all artifacts
+and backend identity before the registry changes. Arbitrary raw graph exports without
+source/revision bindings are not accepted as a lossless snapshot.
 
 **Build from repository:** enter an absolute local Git repository path and HEAD or
 a full commit SHA, then Inspect committed files. Inspection freezes HEAD to an exact
 SHA and lists all admitted committed Python/JS/TS and Markdown/text choices, up to
-1000 code paths and1000 document paths within256KiB; larger inventories refuse
+10000 code paths and10000 document paths within1MiB; larger inventories refuse
 without implying a complete list. Defaults select committed src/public/scripts code
 and available standard docs. For other layouts, choose code paths from the displayed
 list. Confirm project/repository identifiers and the selected paths, then Build and
 register graph. Empty document selection explicitly creates a code-only snapshot.
 Dirty/untracked working files are not included, and repository code is never executed.
+Selections remain subject to10000 total snapshot sources, a2MiB manifest,64MiB
+source bytes,1MiB per source and128MiB native graph. The explicit build-selection
+request is bounded at128KiB; narrow an exceptionally large selection rather than
+silently dropping paths. Git source bodies use size-checked batch reads.
 Empty code files remain in the selected source structure (including Python package
 initializers); their native nodes have no fabricated excerpt and are listed in
 build-report.json as unavailable text. Selected documents must contain text.
@@ -547,7 +574,10 @@ silently. Protected tenant routes continue to deny all local knowledge managemen
 
 The UI permits one management operation at a time. CLI commands time out after
 120 seconds and management requests after150 seconds; cancellation terminates the
-owned process group. Reads of existing snapshots and previews still use the separate
+owned process group. Snapshot metadata responses allow the existing2MiB manifest
+plus a4096-byte envelope; evidence responses remain256KiB. Node's worker deadline
+is30 seconds including snapshot validation; native retrieval still has its10-second
+deadline. Reads of existing snapshots and previews still use the separate
 read-only worker. To use a newly registered graph, inspect its recorded scope and
 Preview evidence explicitly; changing snapshots invalidates the previous preview.
 
@@ -555,6 +585,8 @@ The equivalent explicit CLI now also supports:
 
 ```sh
 /path/to/python -I -B scripts/knowledge/main.py inspect --repo /path/to/repo
+/path/to/python -I -B scripts/knowledge/main.py import-spine \
+  --directory /path/to/repo/episteme --output /outside/repo/new-snapshot
 /path/to/python -I -B scripts/knowledge/main.py build \
   --repo /path/to/repo --commit FULL_40_HEX_SHA --output /outside/repo/new-snapshot \
   --project billing --repository billing-service --code domain/policy.py --no-docs

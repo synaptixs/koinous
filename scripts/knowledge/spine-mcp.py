@@ -9,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backend import SpineBackend
 from contract import KnowledgeError
 
-SpineBackend()  # exact version/modules before importing the native server
+backend = SpineBackend()  # exact version/modules before importing the native server
+from snapshot_runtime import bind_snapshot
+bind_snapshot(backend)
 blocked = []
 def deny(*_args, **_kwargs):
     blocked.append('network-or-model')

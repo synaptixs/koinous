@@ -148,6 +148,7 @@ def run_spine(snapshot, params, deadline):
         private.chmod(0o700)
         root = private / 'sources'
         root.mkdir(mode=0o700)
+        (private / 'native-facts.json').write_bytes(snapshot.native_raw)
         for source_id, source in snapshot.sources.items():
             dest = root / source['path']
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -155,6 +156,7 @@ def run_spine(snapshot, params, deadline):
             dest.write_bytes(snapshot.source_text[source_id].encode('utf-8'))
             dest.chmod(0o400)
         payload = {'python': sys.executable, 'root': str(root), 'query': params['query'],
+                   'nativeFactsSha256': sha(snapshot.native_raw),
                    'topK': params['limits']['topK'], 'context': params['context'],
                    'paths': [s['path'] for s in snapshot.sources.values()]}
         input_file = private / 'request.json'

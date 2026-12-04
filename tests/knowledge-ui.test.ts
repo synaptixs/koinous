@@ -247,3 +247,10 @@ test('cancelling a registration request ignores late success and requires reload
  const request=e.registerKnowledge.onclick!();e.cancelKnowledge.onclick!();finish({ok:true,json:async()=>({added:true,snapshotId:f.snapshot.snapshotId,snapshots:[f.snapshot]})});await request;
  assert.equal(e.knowledgeSnapshot.value,'');assert.match(e.knowledgeStatus.textContent,/Reload registered snapshots/);assert.match(u.api.error(),/Preview/);
 });
+
+test('existing Spine folder registration displays the generation commit and stale status without starting a discussion',async t=>{
+ const f=fixture(t),requests:string[]=[];
+ const u=ui(async(url)=>{requests.push(url);return {ok:true,json:async()=>({added:true,snapshotId:f.snapshot.snapshotId,snapshots:[f.snapshot],import:{documents:92,generatedBySpine:'3.75.0',sourceCommit:'a'.repeat(40),staleAgainstHead:true}})};});
+ const e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDirectory.value='/source/episteme';await e.registerKnowledge.onclick!();
+ assert.match(e.knowledgeStatus.textContent,/92 existing Spine pages/);assert.match(e.knowledgeStatus.textContent,/3\.75\.0/);assert.ok(e.knowledgeStatus.textContent.includes('a'.repeat(40)));assert.match(e.knowledgeStatus.textContent,/predates.*HEAD/);assert.deepEqual(requests,['/api/knowledge/register']);assert.match(u.api.error(),/Preview/);
+});

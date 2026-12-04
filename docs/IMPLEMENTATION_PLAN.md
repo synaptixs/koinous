@@ -4404,3 +4404,40 @@ empty-Python-initializer failure was repaired at source selection: zero-byte cod
 remains in the native module structure, with unavailable text reported rather than
 an invented excerpt. Selected documents still require nonempty bytes. No provider
 model calls were made, and the user's isolated manual test server was left running.
+
+### Existing Spine knowledge registration correction — December4, 2026
+
+PR33 implemented existing Synqo bundles but missed the requested existing Spine
+knowledge-folder input. Registration now also imports episteme directly from its
+local Git repository. Existing generated Markdown bytes and the README stamp are
+preserved; the stamp selects committed source for native Spine indexing. The UI
+reports generator/version and an older-than-HEAD generation. The producer is never
+regenerated or changed, and imported prose is never promoted into invented native
+relationships. The private copy uses spine-knowledge/ with its original mapping in
+import-report.json; the same accepted associated-document search limits apply.
+
+Larger repositories now have complete bounded inventories up to10000 paths per kind
+within1MiB, efficient size-checked Git batch reads, and snapshot metadata transport
+that supports the existing2MiB manifest bound. Evidence stays capped at256KiB.
+Worker startup/validation has30 seconds; the native search deadline stays10 seconds.
+A real cold-search timeout was reproduced and fixed by binding public Spine loaders
+to the validated frozen facts in the owned MCP process. Native tools and hybrid
+ranking are unchanged; code-only and linked-document stores remain separate.
+
+Verification: final npm run check passed typechecking,763 Node tests with0 skips,
+33 guest Python tests and standard knowledge/consumer suites. Separate installed
+3.76.0 suites passed21/21 knowledge and33/33 consumer. Unchanged U5 gold/boundary
+acceptance passed12/12 in fresh evidence directories. A1002-code-file regression
+verifies full inventory, large metadata, stale revision selection, existing-document
+retrieval, idempotency and cleanup. Additional cases reject missing/invalid stamps,
+missing source commits, symlinks, concurrent document changes and native-fact hash
+or root mismatch; native search is tested with code extraction forced to fail.
+
+The supplied Spine folder passed actual registration and browser preview with1141
+code files plus92 existing knowledge pages; all92 copied pages match byte-for-byte.
+The preview returns code and an imported document under the unchanged10-second
+retrieval budget; end-to-end time includes catalog/startup validation. Original
+Spine knowledge hashes and Git status match their pre-work values. No provider model
+calls were made, and the user's manual live-test server was left untouched. Overall
+Synqo stays65%, accepted UKG stays100%, and enterprise/P6 comparative work remains
+deferred. This is a separately unestimated correction to the registration extension.

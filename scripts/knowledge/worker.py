@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import time
 
-from contract import (KnowledgeError, MAX_RESPONSE, PIN, canonical, identity, parse,
+from contract import (KnowledgeError, MAX_RESPONSE, MAX_MANIFEST, PIN, canonical, identity, parse,
                       read_file, require, sha, validate)
 from snapshot import Snapshot
 
@@ -116,7 +116,8 @@ def handle(adapter, raw):
         result = adapter.dispatch(request)
         require(time.monotonic() - started <= 10, 'TIMEOUT')
         response = {'jsonrpc': '2.0', 'id': request_id, 'result': result}
-        require(len(canonical(response)) <= MAX_RESPONSE, 'LIMIT_EXCEEDED')
+        limit = MAX_MANIFEST + 4096 if request.get('method') == 'knowledge.snapshot' else MAX_RESPONSE
+        require(len(canonical(response)) <= limit, 'LIMIT_EXCEEDED')
         return response
     except KnowledgeError as exc:
         # Invalid IDs must not be reflected (may contain source text or secrets).

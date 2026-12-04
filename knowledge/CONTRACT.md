@@ -211,3 +211,29 @@ idempotent by snapshot identity. Browser requests cannot choose an executable,
 output directory, registry file or arbitrary tool. Personal Host/origin boundaries
 and protected-tenant refusal remain required. This extension supports selection
 among repositories, not federated multi-repository retrieval or enterprise access.
+
+## Existing Spine knowledge and large metadata — December4, 2026
+
+Registration also accepts the existing generated episteme folder in its local Git
+repository. Generated Markdown is imported byte-for-byte as content-pinned documents;
+the README generation stamp selects the exact code revision. Its original generating
+Spine version is provenance, not the runtime identity. Synqo indexes committed code
+using the current pin, never reconstructs native graph edges from prose, and never
+regenerates or changes the producer. Copied pages live under spine-knowledge/ in the
+private bundle; the original mapping and staleness are recorded and displayed.
+
+The management inventory supports10000 paths per kind within1MiB. Snapshot manifests
+retain their2MiB bound and10000 total sources. To make that bound usable, only the
+knowledge.snapshot metadata response now allows2MiB plus4096 bytes of envelope.
+Retrieval/resolution responses and RPC input remain256KiB; evidence contracts and
+selected-source/provenance checks are unchanged. Node's worker timeout is30 seconds
+including startup validation; retrieval's10-second deadline is unchanged.
+
+The private guarded MCP process adapts public Spine source/fact loaders to the exact
+validated snapshot facts and private copied source bytes. Code tools get code-only
+facts, document lookup gets the linked store, and native MCP tool implementations,
+hybrid ranking and association lookup remain Spine's. This avoids paying cold code
+extraction/document binding again on large snapshots. Hash mismatch and a different
+repository root are refused. Original installed Spine files and shared servers are
+unchanged. This is an explicit adapter admission change, not a new ranker or semantic
+profile; semantic models and independent prose-only retrieval remain disabled.

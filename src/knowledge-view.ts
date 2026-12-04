@@ -11,7 +11,7 @@ const id=(v:unknown)=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
 function keys(v:any,want:string[]){need(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...want].sort().join(','));}
 export function validateSnapshotView(value:unknown):SnapshotView {
  const v=value as SnapshotView;
- need(Buffer.byteLength(JSON.stringify(v))<=256*1024);
+ need(Buffer.byteLength(JSON.stringify(v))<=2*1024*1024);
  keys(v,['projectId','snapshotId','manifestSha256','scopeHash','repository','sources','completeness','trust']);
  need(id(v.projectId)&&hash(v.manifestSha256)&&v.snapshotId==='ukg:'+v.manifestSha256&&hash(v.scopeHash)&&v.completeness==='complete'&&v.trust==='local-content-pinned');
  keys(v.repository,['repositoryId','commitSha','clean']);need(id(v.repository.repositoryId)&&/^[a-f0-9]{40}$/.test(v.repository.commitSha)&&v.repository.clean===true);

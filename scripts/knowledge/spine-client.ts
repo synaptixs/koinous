@@ -16,6 +16,8 @@ async function run(){
  if(!root.startsWith('/')||!python.startsWith('/')||!Number.isInteger(topK)||topK<1||topK>20||!Array.isArray(contexts)||contexts.length>3||contexts.some(t=>!allowed.has(t)||t==='search_graph'))throw Error('BACKEND_FAILURE');
  const client=new Client({name:'synqo-spine-consumer',version:'2.1.0'});
  const env:Record<string,string>={SYNQO_SPINE_GUARD_REPORT:join(dirname(root),'guard.json'),PATH:process.env.PATH||'/usr/bin:/bin',SPINE_EMBED_MODEL:'none',HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',ORCHESTRATOR_PKG_CACHE_DIR:join(dirname(root),'cache'),ORCHESTRATOR_VECTOR_CACHE_DIR:join(dirname(root),'vectors'),SPINE_MODEL_DIR:join(dirname(root),'no-models'),KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'};
+ if(typeof input.nativeFactsSha256!=='string'||!/^[a-f0-9]{64}$/.test(input.nativeFactsSha256))throw Error('BACKEND_FAILURE');
+ env.SYNQO_SPINE_SNAPSHOT_ROOT=root;env.SYNQO_SPINE_SNAPSHOT_SHA256=input.nativeFactsSha256;
  const transport=new StdioClientTransport({command:python,args:['-I','-B',join(here,'spine-mcp.py')],cwd:dirname(root),env,stderr:'pipe',maxBufferSize:256*1024});
  transport.stderr?.on('data',()=>{});
  const signal=AbortSignal.timeout(9500);

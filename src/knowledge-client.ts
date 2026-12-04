@@ -26,7 +26,7 @@ export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRe
  const script=fileURLToPath(new URL('../scripts/knowledge/main.py',import.meta.url));
  // Fixed worker/argv, no shell, no provider credentials or ambient Python settings.
  const child=exec(python,['-I','-B',script,'serve','--registry',registry],{
-  signal,timeout:15000,killSignal:'SIGTERM',maxBuffer:requests.length*256*1024,
+  signal,timeout:30000,killSignal:'SIGTERM',maxBuffer:requests.reduce((size,r)=>size+(r.method==='knowledge.snapshot'?2*1024*1024+4096:256*1024)+1,0),
   env:{PATH:`${dirname(process.execPath)}:/usr/bin:/bin`,SPINE_EMBED_MODEL:'none',KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'}
  });
  const closed=new Promise<void>(resolve=>child.child.once('close',()=>resolve()));
@@ -45,6 +45,7 @@ export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRe
  const rows=stdout.trim().split('\n');
  if(rows.length!==requests.length)throw Error('Invalid knowledge worker response');
  return rows.map((line,i)=>{
+  if(Buffer.byteLength(line)>(requests[i].method==='knowledge.snapshot'?2*1024*1024+4096:256*1024))throw Error('Knowledge response exceeds limit');
   const reply=JSON.parse(line);
   if(reply.id!==requests[i].id||reply.jsonrpc!=='2.0'||reply.error||!reply.result)throw Error('Knowledge worker refused request');
   return reply.result;
