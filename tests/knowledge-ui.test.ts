@@ -196,7 +196,7 @@ test('knowledge UI stays off without requests, invalidates previews and navigate
 test('tenant routes deny workstation knowledge catalog and previews before reading local registry',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'synqo-u4-protected-')),token='offline-test-token-'+ 'a'.repeat(40);
  const app=createProtectedApplication({root:dir,mode:'mock',principals:[{subject:'offline',tenant:'fixture',tokenSha256:digest(token)}]});t.after(async()=>{await app.shutdown();rmSync(dir,{recursive:true,force:true});});
- for(const [url,method] of [['/api/knowledge','GET'],['/api/knowledge/preview','POST'],['/api/knowledge/discard','POST']]){
+ for(const [url,method] of [['/api/knowledge','GET'],['/api/knowledge/preview','POST'],['/api/knowledge/discard','POST'],['/api/knowledge/inspect','POST'],['/api/knowledge/register','POST'],['/api/knowledge/build','POST']]){
   const req=Object.assign(Readable.from(method==='POST'?['{}']:[]),{url,method,headers:{host:'127.0.0.1:3031',authorization:'Bearer '+token}});let status=0,text='';
   await app.handler(req as unknown as IncomingMessage,{writeHead(code:number){status=code;return this;},end(value=''){text+=value;}} as unknown as ServerResponse);
   assert.equal(status,403);assert.match(text,/tenant_knowledge_isolation_pending/);assert.ok(!text.includes('/operator/'));
@@ -229,4 +229,21 @@ test('archived 3.74.1 knowledge reopens and exports after the runtime upgrade wi
  for(const edit of [(p:any)=>{p.backend.version='3.75.0';},(p:any)=>{p.backend.knowledgeFingerprint='f'.repeat(64);}]){
   const bad=structuredClone(f.p);edit(bad);const {packSha256:_,...unsigned}=bad;bad.packSha256=sha256(canonicalJSON(unsigned));assert.throws(()=>knowledgeEvidence(bad));
  }
+});
+
+test('knowledge UI registers an existing graph and inspects/builds an exact repository scope without starting inference',async t=>{
+ const f=fixture(t),requests:Array<{url:string;body:any}>=[];
+ const u=ui(async(url,options)=>{const body=JSON.parse(options?.body||'null');requests.push({url,body});return {ok:true,json:async()=>url==='/api/knowledge'?{snapshots:[]}:url.endsWith('/inspect')?{version:1,commitSha:'c'.repeat(40),codeTotal:1,documentTotal:1,codePaths:['src/message.ts'],documentPaths:['README.md'],defaultCodePaths:['src/message.ts'],defaultDocumentPaths:['README.md'],truncated:false}:{version:1,added:true,snapshotId:f.snapshot.snapshotId,snapshots:[f.snapshot]}};});
+ const e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();await e.loadKnowledge.onclick!();assert.match(e.knowledgeStatus.textContent,/No graphs/);
+ e.knowledgeDirectory.value='/snapshot one';await e.registerKnowledge.onclick!();assert.deepEqual(requests.at(-1),{url:'/api/knowledge/register',body:{version:1,directory:'/snapshot one'}});assert.equal(e.knowledgeSnapshot.value,f.snapshot.snapshotId);assert.match(e.knowledgeSnapshot.textContent,/fixture \/ fixture/);assert.match(u.api.error(),/Preview/);
+ e.knowledgeAction.value='build';e.knowledgeAction.onchange!();assert.equal(e.knowledgeBuild.hidden,false);e.knowledgeRepositoryPath.value='/repo two';e.knowledgeRepositoryPath.oninput!();assert.equal(e.knowledgeCommit.value,'HEAD');
+ await e.inspectKnowledge.onclick!();assert.equal(e.knowledgeCommit.value,'c'.repeat(40));assert.equal(e.knowledgeCodePaths.value,'src/message.ts');assert.equal(e.knowledgeDocuments.value,'README.md');assert.match(e.knowledgeInventory.textContent,/README.md/);
+ e.knowledgeProjectId.value='billing';e.knowledgeRepositoryId.value='service';await e.buildKnowledge.onclick!();assert.deepEqual(requests.at(-1),{url:'/api/knowledge/build',body:{version:1,repositoryPath:'/repo two',commitSha:'c'.repeat(40),projectId:'billing',repositoryId:'service',codePaths:['src/message.ts'],documents:['README.md']}});
+ assert.ok(requests.every(r=>!r.url.startsWith('/api/sessions')));assert.match(e.knowledgeStatus.textContent,/registered/);
+});
+test('cancelling a registration request ignores late success and requires reloading the catalog',async t=>{
+ const f=fixture(t);let finish!:(v:any)=>void;const waiting=new Promise<any>(resolve=>{finish=resolve;});
+ const u=ui(async()=>waiting),e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDirectory.value='/snapshot';
+ const request=e.registerKnowledge.onclick!();e.cancelKnowledge.onclick!();finish({ok:true,json:async()=>({added:true,snapshotId:f.snapshot.snapshotId,snapshots:[f.snapshot]})});await request;
+ assert.equal(e.knowledgeSnapshot.value,'');assert.match(e.knowledgeStatus.textContent,/Reload registered snapshots/);assert.match(u.api.error(),/Preview/);
 });

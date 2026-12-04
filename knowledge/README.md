@@ -10,9 +10,11 @@ The four stdio methods are `knowledge.describe`, `knowledge.snapshot`,
 version and twelve knowledge-module hashes before loading anything. The canonical
 manifest pins the extraction/parser fingerprint used to create the snapshot; replay
 uses its saved facts without re-extracting under a different parser environment. An ambient older CLI is never substituted.
-The frozen [contract](CONTRACT.md), [schema](knowledge-contract.schema.json) and
-[runtime profile](runtime-pin.json) remain the original U0 bytes; their U0 deployment
-status describes the freeze date. This guide describes the U1 snapshot worker, U2 search consumer and U3 collaboration bridge.
+The [contract](CONTRACT.md) preserves the frozen wire identifiers; the
+[schema](knowledge-contract.schema.json) and [runtime profile](runtime-pin.json)
+describe the reviewed current profile. Original U0 deployment status describes the
+freeze date. This guide includes the snapshot worker, search consumer,
+collaboration bridge and local registration flow.
 
 ## Optional runtime setup
 
@@ -258,8 +260,10 @@ compatibility. These are functional checks, not recommendation-quality evidence.
 
 The existing `grounding: "configured"` session option can now load one guarded2.1
 pack for the entire collaboration. Idea-only input stays the default. This is a
-trusted-workstation server configuration; the UI knowledge picker is U4. No browser
-request can supply executable, registry, source-root or tool paths.
+trusted-workstation server configuration; the UI knowledge picker is U4. Retrieval
+and session requests cannot supply executable, registry, source-root or tool paths.
+The separate explicit local registration actions below accept repository and
+snapshot folders; executable, registry and build-output paths stay server-owned.
 
 Set these three absolute paths in the app server environment (the live-demo launcher
 forwards them only to its server step, never install/auth children):
@@ -387,8 +391,9 @@ and partial/unknown coverage. Total matches and internal visited counts remain u
 Independent prose-only retrieval and strict internal traversal bounds remain unsupported.
 
 The server retains at most eight preview packs for five minutes and permits one
-preview operation at a time plus one catalog operation; requests have existing
-16,000-character HTTP-body limits and worker request/output deadlines. Catalog
+preview operation at a time plus one catalog operation. Preview/Start use a bounded
+320KiB envelope, with other session inputs limited to16,000 characters; management
+requests are further limited to128KiB. Worker request/output deadlines still apply. Catalog
 manifests and saved presentation views are bounded; oversized data is refused visibly,
 not silently clipped. The UI fixes context tools to none and exposes topK 4/8/20;
 maxItems20, maxPromptChars18,000 and native retrieval deadline10,000ms remain explicit.
@@ -494,3 +499,67 @@ on the same six deliberately authored queries shows no superiority claim; the fa
 case is retained with missing ranks. A documented limitation or backend change needs
 an explicit scope decision before this U5 acceptance gate can close. Frozen contracts,
 Spine3.74.1 pin and unsupported independent-prose/traversal guarantees remain unchanged.
+
+## Add graphs from different repositories
+
+In the trusted-workstation UI, choose Knowledge → Use registered project knowledge
+→ Add repository graph. The operator configures the existing absolute pinned Python
+and registry paths once. Register up to eight immutable snapshots, including
+different projects/repositories or revisions. The selector shows project, repository,
+commit and snapshot identity. Each discussion still uses one selected snapshot;
+registration does not join repositories or retrieve new evidence automatically.
+
+**Register existing:** enter an absolute Synqo snapshot folder containing its
+manifest, native graph, excerpts and pinned source bytes. The pinned worker validates
+all artifacts and backend identity before the registry changes. A raw Spine export
+without these source/revision bindings is not silently accepted; use the build flow.
+
+**Build from repository:** enter an absolute local Git repository path and HEAD or
+a full commit SHA, then Inspect committed files. Inspection freezes HEAD to an exact
+SHA and lists all admitted committed Python/JS/TS and Markdown/text choices, up to
+1000 code paths and1000 document paths within256KiB; larger inventories refuse
+without implying a complete list. Defaults select committed src/public/scripts code
+and available standard docs. For other layouts, choose code paths from the displayed
+list. Confirm project/repository identifiers and the selected paths, then Build and
+register graph. Empty document selection explicitly creates a code-only snapshot.
+Dirty/untracked working files are not included, and repository code is never executed.
+Empty code files remain in the selected source structure (including Python package
+initializers); their native nodes have no fabricated excerpt and are listed in
+build-report.json as unavailable text. Selected documents must contain text.
+
+Builds write new private directories under SYNQO_KNOWLEDGE_SNAPSHOT_DIR, or by default
+a snapshots directory beside the operator registry. Both storage and registry must
+be outside the source checkout; existing snapshot folders are not modified. The
+storage root must be private (mode0700) and not a symlink. No path for output, Python
+or tools is accepted from the browser. No dependency installs, provider calls,
+remote search or model requests occur during inspection, build or registration.
+
+Registry writes are serialized with an exclusive sibling .lock, validate against
+the complete existing registry, check for intervening file changes and atomically
+replace the file with mode0600. Exact duplicate snapshots are idempotent; existing
+entries and saved packs are never replaced. Failed/cancelled builds remove only
+their owned build directories. Cancellation after a completed commit cannot undo
+registration: reload the catalog to see the actual state. A stale lock after a
+crashed process requires operator inspection; remove it only after confirming no
+other registration is active. Never edit the registry concurrently without respecting
+that lock. A broken pre-existing entry must be repaired by the operator, not dropped
+silently. Protected tenant routes continue to deny all local knowledge management.
+
+The UI permits one management operation at a time. CLI commands time out after
+120 seconds and management requests after150 seconds; cancellation terminates the
+owned process group. Reads of existing snapshots and previews still use the separate
+read-only worker. To use a newly registered graph, inspect its recorded scope and
+Preview evidence explicitly; changing snapshots invalidates the previous preview.
+
+The equivalent explicit CLI now also supports:
+
+```sh
+/path/to/python -I -B scripts/knowledge/main.py inspect --repo /path/to/repo
+/path/to/python -I -B scripts/knowledge/main.py build \
+  --repo /path/to/repo --commit FULL_40_HEX_SHA --output /outside/repo/new-snapshot \
+  --project billing --repository billing-service --code domain/policy.py --no-docs
+```
+
+Repeat --code to replace the default code scope and --doc to replace default docs;
+--no-docs is explicit and cannot be combined with --doc. Existing CLI defaults and
+the2.0/2.1 wire identifiers remain unchanged.

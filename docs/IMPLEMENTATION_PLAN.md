@@ -4375,3 +4375,32 @@ U5 is accepted for the supported2.1/spine-hybrid-v1 offline profile; UKG100% wit
 that defined scope. Unsupported strict2.0 independent-document and internal-traversal
 guarantees remain explicitly unsupported, and no model-quality claim is made. The
 original product/P6 and other portfolio roadmaps do not become complete here.
+
+### Repository graph registration — December4, 2026
+
+User authorized both registration of existing graph snapshots and building from a
+repository folder. This is a separate unestimated product extension; original
+P0–P6 weights remain unchanged and overall Synqo stays65%. UKG's prior accepted
+profile is not reopened, and live comparative validation/enterprise work remain
+deferred. Spine and runtime pin are unchanged.
+
+The local UI can inspect committed files, freeze a full Git SHA, choose code/docs,
+build a new private snapshot outside the repository and register it after full
+read-only validation. Existing valid snapshots can be registered directly. Different
+repositories keep their own project/repository/revision/snapshot identities; each
+discussion selects one immutable snapshot. Explicit code-only builds and nonstandard
+source layouts are supported through selected committed paths. The8-snapshot limit,
+duplicate idempotency, atomic locked append, change detection, cancellation cleanup,
+Host/origin guards and protected-tenant refusal are preserved and tested. No graph
+generator is copied into Synqo; fixed commands invoke the existing pinned Spine.
+
+Focused registry tests and real3.76.0 HTTP cases verify both flows, isolation, dirty
+source exclusion, tamper refusal, failure cleanup and unmodified input repositories.
+Browser observed both flows and cross-repository preview invalidation. Final offline
+gate passed typechecking,761 Node cases/0skip,33 guest Python cases and the standard
+knowledge/consumer suites. Separate installed3.76.0 suites passed20/20 knowledge
+and32/32 consumer; all9 registration cases passed against that runtime. A reproduced
+empty-Python-initializer failure was repaired at source selection: zero-byte code
+remains in the native module structure, with unavailable text reported rather than
+an invented excerpt. Selected documents still require nonempty bytes. No provider
+model calls were made, and the user's isolated manual test server was left running.

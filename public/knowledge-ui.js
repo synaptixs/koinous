@@ -26,21 +26,44 @@
     root.append(node('p',s.projectId+' · '+s.repository.repositoryId+' · recorded commit '+s.repository.commitSha),node('p','Snapshot '+s.snapshotId+' · selected inputs verified at snapshot load. Retrieval coverage remains partial/unknown.'));
     const details=node('details'),summary=node('summary',s.sources.length+' frozen sources');details.append(summary);
     for(const source of s.sources)details.append(node('p',source.kind+' · '+source.path+' · '+source.sourceId+' · '+source.language+' / '+source.format+' · revision '+source.revision.id+' · content SHA-256 '+source.contentSha256));
-    root.append(details,node('p','This profile searches the complete registered source set. To narrow sources, ask the operator to build and register a separate snapshot. Associated documents are supported; independent prose-only search and strict internal traversal bounds are unsupported.'));
+    root.append(details,node('p','This profile searches the complete registered source set. To narrow sources, build and register a separate snapshot using Add repository graph. Associated documents are supported; independent prose-only search and strict internal traversal bounds are unsupported.'));
   }
   function coverage(pack,root){
     root.append(node('p',pack.counts.returned+' excerpts; total matches unknown. Native returned '+pack.counts.nativeReturned+'. Internal visited count unknown. Limit reached: '+pack.counts.limitReached+'; pack limited: '+pack.counts.packLimited+'.'),node('p','Retrieval legs: '+pack.legsUsed.join(', ')+'; semantic: '+pack.semantic+'. Associated documents only. Independent prose-only retrieval and strict internal traversal bounds are unsupported. References establish availability, not truth or recommendation quality.'));
     root.append(node('p','Query: '+pack.query+' · purpose: '+pack.purpose+' · pack '+pack.packSha256));
     const limits=node('details');limits.append(node('summary','Limits, omissions and relationships'),node('pre',JSON.stringify({limits:pack.limits,coverage:pack.coverage,counts:pack.counts,omitted:pack.omitted,origin:pack.origin,relationships:pack.relationships,relationshipCounts:pack.relationshipCounts},null,2)));root.append(limits);
   }
+  function catalogue(items,selection=''){
+    snapshots=items;$('knowledgeSnapshot').replaceChildren(node('option','Choose a registered snapshot'));
+    for(const s of snapshots){const option=node('option',s.projectId+' / '+s.repository.repositoryId+' · '+s.repository.commitSha.slice(0,12)+' · '+s.snapshotId.slice(0,16));option.value=s.snapshotId;$('knowledgeSnapshot').append(option);}
+    $('knowledgeSnapshot').value=selection;scope();
+  }
+  const lines=id=>$(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+  async function manage(action){
+    if(busy||loading)return;invalidate();loading=true;requestAbort=new AbortController();const version=generation;
+    const repositoryPath=$('knowledgeRepositoryPath').value.trim(),commitSha=$('knowledgeCommit').value.trim()||'HEAD';
+    const request=action==='register'?{version:1,directory:$('knowledgeDirectory').value.trim()}:action==='inspect'?{version:1,repositoryPath,commitSha}:{version:1,repositoryPath,commitSha,projectId:$('knowledgeProjectId').value.trim(),repositoryId:$('knowledgeRepositoryId').value.trim(),codePaths:lines('knowledgeCodePaths'),documents:lines('knowledgeDocuments')};
+    $('knowledgeStatus').textContent=action==='inspect'?'Inspecting committed source choices; no repository code is run.':action==='build'?'Building and validating a new snapshot; no model calls. This may take up to two minutes.':'Validating the existing snapshot before registration.';notify();
+    try{
+      const response=await fetch('/api/knowledge/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request),signal:requestAbort.signal}),data=await response.json();if(!response.ok)throw Error(data.error);
+      if(version!==generation)return;
+      if(action==='inspect'){
+        $('knowledgeCommit').value=data.commitSha;$('knowledgeCodePaths').value=data.defaultCodePaths.join('\n');$('knowledgeDocuments').value=data.defaultDocumentPaths.join('\n');
+        const inventory=$('knowledgeInventory');inventory.replaceChildren(node('p',data.codeTotal+' supported code file'+(data.codeTotal===1?'':'s')+' and '+data.documentTotal+' document'+(data.documentTotal===1?'':'s')+' at '+data.commitSha+'. All available paths are listed below.'));
+        const details=node('details');details.append(node('summary','Available committed paths'),node('pre','Code:\n'+data.codePaths.join('\n')+'\n\nDocuments:\n'+data.documentPaths.join('\n')));inventory.append(details);
+        $('knowledgeStatus').textContent='Revision inspected. Confirm identifiers and selected paths, then build. For other repository layouts, choose code paths from the list.';
+      }else{
+        catalogue(data.snapshots,data.snapshotId);$('knowledgeStatus').textContent=data.added?'Graph registered. Inspect its scope, then preview evidence before starting.':'This exact snapshot is already registered. Preview evidence before starting.';
+      }
+    }catch(error){if(version===generation)$('knowledgeStatus').textContent=error.name==='AbortError'?'Operation cancelled. Reload registered snapshots to check whether registration had already finished.':error.message||'Knowledge operation failed.';}
+    finally{if(version===generation){loading=false;requestAbort=null;notify();}}
+  }
   async function load(){
     if(busy||loading)return;invalidate();loading=true;requestAbort=new AbortController();const version=generation;
     $('knowledgeStatus').textContent='Loading registered snapshots; no inference is requested.';notify();
     try{const r=await fetch('/api/knowledge',{signal:requestAbort.signal}),data=await r.json();if(!r.ok)throw Error(data.error);
-      if(version!==generation)return;snapshots=data.snapshots;
-      $('knowledgeSnapshot').replaceChildren(node('option','Choose a registered snapshot'));
-      for(const s of snapshots){const option=node('option',s.projectId+' · '+s.repository.commitSha.slice(0,12)+' · '+s.snapshotId.slice(0,16));option.value=s.snapshotId;$('knowledgeSnapshot').append(option);}
-      $('knowledgeSnapshot').value='';$('knowledgeStatus').textContent='Choose a snapshot, inspect its frozen sources, then preview evidence.';scope();
+      if(version!==generation)return;catalogue(data.snapshots);
+      $('knowledgeStatus').textContent=snapshots.length?'Choose a snapshot, inspect its frozen sources, then preview evidence.':'No graphs are registered yet. Use Add repository graph to register or build one.';
     }catch(e){if(version===generation)$('knowledgeStatus').textContent=e.name==='AbortError'?'Knowledge request cancelled.':e.message||'Knowledge unavailable. Check operator setup or turn Knowledge off.';}
     finally{if(version===generation){loading=false;notify();}}
   }
@@ -88,7 +111,7 @@
     section.append(node('p','Citations establish availability, not truth. Missing-evidence requests do not cause another search or model call.'));root.append(section);
   }
   const api=globalThis.synqoKnowledge={onchange:null,error,showEvidence,assessment,
-    setBusy(value){busy=value;for(const id of ['knowledgeMode','knowledgeSnapshot','knowledgePurpose','knowledgeQuery','knowledgeTopK','loadKnowledge','previewKnowledge'])$(id).disabled=busy||loading;$('cancelKnowledge').disabled=busy||!loading;},
+    setBusy(value){busy=value;for(const id of ['knowledgeMode','knowledgeSnapshot','knowledgePurpose','knowledgeQuery','knowledgeTopK','loadKnowledge','previewKnowledge','knowledgeAction','knowledgeDirectory','knowledgeRepositoryPath','knowledgeCommit','knowledgeProjectId','knowledgeRepositoryId','knowledgeCodePaths','knowledgeDocuments','registerKnowledge','inspectKnowledge','buildKnowledge'])$(id).disabled=busy||loading;$('cancelKnowledge').disabled=busy||!loading;},
     selection(){if(error())throw Error(error());return enabled()?{version:1,handle:preview.handle,request:preview.request}:null;},
     capture(){return {mode:$('knowledgeMode').value,snapshotId:$('knowledgeSnapshot').value,query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value,topK:$('knowledgeTopK').value};},
     restore(saved){invalidate();$('knowledgeMode').value=saved?.mode||'off';$('knowledgeSnapshot').value=saved?.snapshotId||'';$('knowledgeQuery').value=saved?.query||'';$('knowledgePurpose').value=saved?.purpose||'idea';$('knowledgeTopK').value=saved?.topK||'8';$('knowledgeControls').hidden=!enabled();$('knowledgeStatus').textContent=enabled()?'Setup restored. Preview the selected scope before starting.':'Knowledge is off. The idea and optional context are sufficient.';scope();},
@@ -98,6 +121,10 @@
   };
   $('knowledgeMode').onchange=()=>{invalidate();$('knowledgeControls').hidden=!enabled();if(enabled()&&!$('knowledgeQuery').value)$('knowledgeQuery').value=$('question').value;notify();};
   for(const id of ['knowledgeSnapshot','knowledgePurpose','knowledgeQuery','knowledgeTopK'])$(id)[id==='knowledgeQuery'?'oninput':'onchange']=()=>{invalidate();scope();notify();};
-  $('loadKnowledge').onclick=load;$('previewKnowledge').onclick=retrieve;$('cancelKnowledge').onclick=()=>{invalidate('Preview cancelled. Preview again before starting.');notify();};
+  $('knowledgeRepositoryPath').oninput=()=>{$('knowledgeCommit').value='HEAD';$('knowledgeCodePaths').value='';$('knowledgeDocuments').value='';$('knowledgeInventory').replaceChildren();};
+  $('knowledgeCommit').oninput=()=>{$('knowledgeInventory').replaceChildren();};
+  $('knowledgeAction').onchange=()=>{$('knowledgeExisting').hidden=$('knowledgeAction').value!=='register';$('knowledgeBuild').hidden=$('knowledgeAction').value!=='build';};
+  $('registerKnowledge').onclick=()=>manage('register');$('inspectKnowledge').onclick=()=>manage('inspect');$('buildKnowledge').onclick=()=>manage('build');
+  $('loadKnowledge').onclick=load;$('previewKnowledge').onclick=retrieve;$('cancelKnowledge').onclick=()=>{invalidate('Operation cancelled. Reload registered snapshots to check whether registration had already finished.');notify();};
   $('closeCitation').onclick=()=>$('citationDialog').close();$('citationDialog').onclose=()=>returnFocus?.focus();
 })();
