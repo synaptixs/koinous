@@ -18,12 +18,12 @@ DEFAULT_DOCS = ['README.md', 'DEMO.md', 'REFERENCE.md', 'OPERATIONS.md', 'docs/I
 EXCLUDED_PARTS = {'fixtures', 'node_modules', 'runs', 'episteme', 'output', 'dist', 'build', 'vendor'}
 
 
-def git(repo: Path, *args: str) -> bytes:
+def git(repo: Path, *args: str, input: bytes | None = None) -> bytes:
     env = {'PATH': '/usr/bin:/bin:/usr/local/bin', 'LC_ALL': 'C', 'GIT_CONFIG_NOSYSTEM': '1',
            'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_REPLACE_OBJECTS': '1'}
     result = subprocess.run(['/usr/bin/git', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
                              '-c', 'protocol.allow=never', '-C', str(repo), *args],
-                            capture_output=True, timeout=30, env=env, check=False)
+                            input=input, capture_output=True, timeout=30, env=env, check=False)
     require(result.returncode == 0, 'STALE_SOURCE')
     return result.stdout
 
@@ -52,12 +52,12 @@ def inspect_repository(repo: Path, revision: str = 'HEAD') -> dict:
                       and not any(part.startswith('.') for part in p.split('/')))
     code = [p for p in eligible if Path(p).suffix in CODE_SUFFIXES]
     docs = [p for p in eligible if Path(p).suffix.lower() in {'.md', '.markdown', '.txt'}]
-    require(len(code) <= 1000 and len(docs) <= 1000, 'LIMIT_EXCEEDED')
+    require(len(code) <= 10000 and len(docs) <= 10000, 'LIMIT_EXCEEDED')
     result = {'version': 1, 'commitSha': commit, 'codePaths': code, 'documentPaths': docs,
               'defaultCodePaths': [p for p in code if p.split('/')[0] in {'src', 'public', 'scripts'}],
               'defaultDocumentPaths': [p for p in DEFAULT_DOCS if p in docs],
               'codeTotal': len(code), 'documentTotal': len(docs), 'truncated': False}
-    require(len(canonical(result)) <= 256 * 1024, 'LIMIT_EXCEEDED')
+    require(len(canonical(result)) <= 1024 * 1024, 'LIMIT_EXCEEDED')
     return result
 
 
@@ -70,8 +70,7 @@ def source_selection(repo: Path, commit: str, docs: list[str], code_paths: list[
     require(bool(code_paths) and len(code_paths) == len(set(code_paths)))
     chosen = [(p, 'code') for p in code_paths] + [(p, 'document') for p in docs]
     require(len(chosen) <= 10000 and len({p for p, _ in chosen}) == len(chosen))
-    rows = []
-    total = 0
+    selected = []
     for path, kind in sorted(chosen):
         require(safe_path(path) and not set(path.split('/')) & EXCLUDED_PARTS, 'SCOPE_DENIED')
         require(path in tree, 'STALE_SOURCE')
@@ -79,25 +78,54 @@ def source_selection(repo: Path, commit: str, docs: list[str], code_paths: list[
         require(mode in {'100644', '100755'} and typ == 'blob', 'SCOPE_DENIED')
         suffix = Path(path).suffix.lower()
         require(Path(path).suffix in CODE_SUFFIXES if kind == 'code' else suffix in {'.md', '.markdown', '.txt'}, 'UNSUPPORTED_CAPABILITY')
-        size = int(git(repo, 'cat-file', '-s', blob))
+        selected.append((path, kind, blob))
+    # Two bounded batch reads replace two Git processes per selected file. Check
+    # every object size before asking Git to return any source body.
+    request = ''.join(blob + '\n' for _, _, blob in selected).encode('ascii')
+    sizes = git(repo, 'cat-file', '--batch-check', input=request).splitlines()
+    require(len(sizes) == len(selected), 'STALE_SOURCE')
+    checked = []
+    for (_, kind, blob), line in zip(selected, sizes):
+        object_id, typ, raw_size = line.decode('ascii').split(' ')
+        size = int(raw_size)
+        require(object_id == blob and typ == 'blob', 'STALE_SOURCE')
         require(0 <= size <= MAX_SOURCE and (kind == 'code' or size > 0), 'LIMIT_EXCEEDED')
-        raw = git(repo, 'cat-file', 'blob', blob)
-        require(len(raw) == size, 'STALE_SOURCE')
-        total += len(raw)
-        require(total <= MAX_SOURCE_TOTAL, 'LIMIT_EXCEEDED')
+        checked.append(size)
+    require(sum(checked) <= MAX_SOURCE_TOTAL, 'LIMIT_EXCEEDED')
+    data = git(repo, 'cat-file', '--batch', input=request)
+    rows, offset = [], 0
+    for (path, kind, blob), size in zip(selected, checked):
+        header = (blob + ' blob ' + str(size) + '\n').encode('ascii')
+        require(data[offset:offset + len(header)] == header, 'STALE_SOURCE')
+        offset += len(header)
+        raw = data[offset:offset + size]
+        offset += size
+        require(data[offset:offset + 1] == b'\n', 'STALE_SOURCE')
+        offset += 1
         raw.decode('utf-8')
         rows.append((path, kind, raw))
+    require(offset == len(data), 'STALE_SOURCE')
     return rows
 
 
 def build_snapshot(repo: Path, commit: str, output: Path, project_id: str, repository_id: str,
-                   backend, docs: list[str] | None = None, code_paths: list[str] | None = None) -> dict:
+                   backend, docs: list[str] | None = None, code_paths: list[str] | None = None,
+                   *, imported_documents: dict[str, bytes] | None = None) -> dict:
     # Publication is deliberately separate from request-time reads, and never overwrites.
     require(not output.resolve().is_relative_to(repo.resolve()), 'SCOPE_DENIED')
     require(not output.exists() and not output.is_symlink(), 'SCOPE_DENIED')
     require(re.fullmatch('[A-Za-z0-9_-]{1,80}', project_id) is not None)
     require(re.fullmatch('[A-Za-z0-9_-]{1,80}', repository_id) is not None)
     rows = source_selection(repo, commit, DEFAULT_DOCS if docs is None else docs, code_paths)
+    if imported_documents:
+        require(not set(imported_documents) & {p for p, _, _ in rows}, 'SCOPE_DENIED')
+        for path, raw in sorted(imported_documents.items()):
+            require(safe_path(path) and path.startswith('spine-knowledge/') and Path(path).suffix == '.md', 'SCOPE_DENIED')
+            require(0 < len(raw) <= MAX_SOURCE, 'LIMIT_EXCEEDED')
+            raw.decode('utf-8')
+            rows.append((path, 'document', raw))
+        rows.sort()
+        require(len(rows) <= 10000 and sum(len(raw) for _, _, raw in rows) <= MAX_SOURCE_TOTAL, 'LIMIT_EXCEEDED')
     sources = []
     for path, kind, raw in rows:
         digest = sha(raw)

@@ -55,6 +55,7 @@ class Snapshot:
         graph = manifest['graph']['artifact']
         require(graph['sha256'] == manifest['indexes']['graphSha256'], 'SNAPSHOT_MISMATCH')
         raw = self.artifact(graph, MAX_GRAPH)
+        self.native_raw = raw
         native = parse(raw)
         require(isinstance(native, dict) and native.get('version') == 5 and isinstance(native.get('nodes'), list)
                 and isinstance(native.get('edges'), list), 'INVALID_PROVENANCE')

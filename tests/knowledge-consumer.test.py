@@ -268,6 +268,37 @@ class ConsumerCases(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('SYNQO_KNOWLEDGE_INTEGRATION')=='1', 'Explicit installed-Spine MCP integration only')
 class InstalledCases(ConsumerCases):
     # Use only dedicated integration methods; inherited unit cases also keep compatibility honest.
+    def test_frozen_native_search_reuses_verified_facts_without_reextracting(self):
+        from contextlib import ExitStack
+        from snapshot_runtime import bind_snapshot
+        from orchestrator import pkg
+        from orchestrator.pkg import persistence, doc_link
+        from orchestrator.plugin.server import search_graph
+        with tempfile.TemporaryDirectory(prefix='synqo-native-view-') as directory:
+            private = Path(directory); root = private / 'sources'; root.mkdir()
+            for source_id, source in self.snapshot.sources.items():
+                target = root / source['path']; target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(self.snapshot.source_text[source_id])
+            (private / 'native-facts.json').write_bytes(self.snapshot.native_raw)
+            with ExitStack() as stack:
+                for owner, name in [(pkg, 'load_or_extract'), (persistence, 'load_or_extract'),
+                                    (pkg, 'link_docs'), (doc_link, 'link_docs')]:
+                    stack.enter_context(patch.object(owner, name))
+                stack.enter_context(patch.object(pkg.RepoCodeExtractor, 'extract', side_effect=AssertionError('must use frozen graph')))
+                stack.enter_context(patch.dict(os.environ, SYNQO_SPINE_SNAPSHOT_ROOT=str(root),
+                                              SYNQO_SPINE_SNAPSHOT_SHA256=sha(self.snapshot.native_raw)))
+                bind_snapshot(SpineBackend())
+                found = search_graph(str(root), 'persist', limit=4)
+                self.assertIsNone(found['model'])
+                self.assertIn('py:billing.persist', [n['id'] for n in found['symbols']])
+                self.assertTrue(found['docs'])
+                with self.assertRaises(KnowledgeError):
+                    pkg.load_or_extract(private / 'different-root')
+                os.environ['SYNQO_SPINE_SNAPSHOT_SHA256'] = '0' * 64
+                with self.assertRaises(KnowledgeError) as caught:
+                    bind_snapshot(SpineBackend())
+                self.assertEqual(caught.exception.code, 'SNAPSHOT_MISMATCH')
+
     def test_actual_mcp_search_docs_context_and_replay(self):
         adapter = Adapter(self.h.registry, SpineBackend())
         request = self.request(context=['docs_for','explain_symbol','blast_radius'])

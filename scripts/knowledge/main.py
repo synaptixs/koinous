@@ -14,6 +14,7 @@ from backend import SpineBackend
 from build import build_snapshot, inspect_repository
 from contract import KnowledgeError, canonical, MAX_RESPONSE, require
 from worker import Adapter, serve
+from spine_import import import_knowledge
 
 
 def main():
@@ -31,6 +32,9 @@ def main():
     inspect = commands.add_parser('inspect', help='List committed source choices without building or running code')
     inspect.add_argument('--repo', type=Path, required=True)
     inspect.add_argument('--commit', default='HEAD', help='HEAD or an exact full commit SHA; response freezes the resolved SHA')
+    imported = commands.add_parser('import-spine', help='Import an existing generated Spine knowledge folder')
+    imported.add_argument('--directory', type=Path, required=True)
+    imported.add_argument('--output', type=Path, required=True)
     worker = commands.add_parser('serve', help='Serve only registered immutable snapshots over stdio')
     worker.add_argument('--registry', type=Path, required=True)
     args = parser.parse_args()
@@ -42,7 +46,11 @@ def main():
             sys.stdout.buffer.write(canonical(inspect_repository(args.repo.resolve(), args.commit)) + b'\n')
             return 0
         backend = SpineBackend()
-        if args.command == 'build':
+        if args.command == 'import-spine':
+            result = import_knowledge(args.directory.absolute(), args.output.absolute(), backend)
+            result.pop('report')
+            sys.stdout.buffer.write(canonical(result) + b'\n')
+        elif args.command == 'build':
             repo, output = args.repo.resolve(), args.output.absolute()
             if output.resolve().is_relative_to(repo):
                 raise KnowledgeError('SCOPE_DENIED')

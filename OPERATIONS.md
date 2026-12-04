@@ -220,7 +220,16 @@ SYNQO_KNOWLEDGE_SNAPSHOT_DIR selects a private build root; otherwise use snapsho
 beside the registry. Never place either inside a source checkout. No runtime
 installation, inference or enterprise endpoint is enabled by registration.
 
-All graph folders must use the current Synqo snapshot contract and pinned backend.
+Existing Spine-generated episteme folders are accepted directly through registration
+when their stamped source commit exists in the enclosing local Git repository.
+They are copied without regenerating or modifying the producer, converted to an
+immutable Synqo bundle with Spine-indexed code at that commit, and validated before
+publication. The UI reports the original generator/version and an older-than-HEAD
+stamp explicitly. Other existing bundles must use the current snapshot contract.
+Large inventories support up to10000 paths per kind within1MiB; snapshot source,
+manifest and artifact bounds still apply. Metadata may exceed256KiB up to the2MiB
+manifest bound; evidence retains its256KiB cap. Read-only workers allow30 seconds
+including validation, while retrieval itself remains bounded at10 seconds.
 The read-only worker validates new and existing entries before publication. A maximum
 of8 snapshots is retained; duplicate identities do not consume slots or overwrite
 entries. For stale lock recovery, first confirm the owning process has stopped.
