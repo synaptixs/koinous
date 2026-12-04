@@ -166,5 +166,5 @@ def read_file(root: Path, handle: str, limit: int) -> bytes:
 
 
 def check_backend(value: dict) -> None:
-    require(value.get('distribution') == 'synaptixs-spine' and value.get('version') == '3.74.1', 'VERSION_MISMATCH')
+    require(value.get('distribution') == 'synaptixs-spine' and value.get('version') == PIN['backend']['version'], 'VERSION_MISMATCH')
     require(value.get('knowledgeFingerprint') == PIN['backend']['knowledgeFingerprint'], 'BUILD_MISMATCH')

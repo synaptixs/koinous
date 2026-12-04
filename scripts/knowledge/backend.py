@@ -32,7 +32,7 @@ class SpineBackend:
         disable_models_and_network()
         try:
             version = importlib.metadata.version('synaptixs-spine')
-            require(version == '3.74.1', 'VERSION_MISMATCH')
+            require(version == PIN['backend']['version'], 'VERSION_MISMATCH')
             spec = importlib.util.find_spec('orchestrator')
             require(spec is not None and spec.origin is not None, 'BUILD_MISMATCH')
             package = Path(spec.origin).parent

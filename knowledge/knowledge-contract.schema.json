@@ -39,7 +39,10 @@
           "const": "synaptixs-spine"
         },
         "version": {
-          "const": "3.74.1"
+          "enum": [
+            "3.74.1",
+            "3.76.0"
+          ]
         },
         "knowledgeFingerprint": {
           "type": "string",

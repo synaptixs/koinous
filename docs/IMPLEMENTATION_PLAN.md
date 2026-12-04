@@ -4331,3 +4331,34 @@ Python cases, knowledge17pass/1skip and consumer14pass/18skips. Separate install
 pinned-worker U4 suite16/16 passed without inference. U5 remains open with its
 boundary-root-path acceptance failure; Spine, frozen contracts and runtime pin
 remain unchanged.
+
+### U5 runtime upgrade and independent acceptance — December4, 2026
+
+Authorized Synqo-only upgrade to released Spine3.76.0; Spine source/installations
+remain unchanged apart from the dedicated temporary verification environment.
+Current profile pins12 module hashes, all byte-matched to official source commit
+5149b6e4ceba01ebee269722faa31cb7f2a8a63a, including the namespace fix modules.
+Live guards use the current pinned identity. Exact archived3.74.1 saved packs remain
+readable/exportable; old live snapshot manifests are refused and must be rebuilt.
+Original frozen fixture messages and the failed December2 ledger are preserved.
+
+Fresh snapshot rebuilds use the same fixture commit5d314f0d and original case/oracle
+bytes. Rebuilding twice produces identical manifest and snapshot identity; an
+independent document revision yields a distinct snapshot without mutating the old.
+Full unchanged gold/boundary matrix12/12 passes, including the owned reservation
+CALLS path and top8 declaration (rank3 for checkout query). HTTP lifecycle4/4 passes
+with7 fake collaborator replies and0 provider model calls; exact saved/export replay
+works with registry, snapshots and source directories unavailable. Scope, adversarial
+inputs, missing dependencies, budgets, tampering and revision boundaries pass.
+
+Required npm run check passed: typecheck,750 Node cases with0 skips,33 guest Python
+cases, knowledge18pass/1 optional skip and consumer14pass/18 optional skips. Separate
+installed3.76.0 suites pass19/19 knowledge and32/32 consumer, no skips. Archived
+3.74.1 save/reopen/export and unknown/fingerprint-changed backend refusal regression
+pass. The initial isolated environment lacked the TypeScript extra; completing the
+required extra fixed setup before gold retrieval, with no query/label changes.
+
+U5 is accepted for the supported2.1/spine-hybrid-v1 offline profile; UKG100% within
+that defined scope. Unsupported strict2.0 independent-document and internal-traversal
+guarantees remain explicitly unsupported, and no model-quality claim is made. The
+original product/P6 and other portfolio roadmaps do not become complete here.
