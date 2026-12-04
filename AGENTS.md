@@ -50,11 +50,14 @@ charges. Historical API smoke scripts are not the subscription validation path.
 
 ## Current product roadmap
 
-P6 evaluation/operations is active; W1–W6 is complete within its scoped gates.
-Enterprise hardening and PKG remain deferred.
-Idea-only input is the default. PKG
-grounding remains optional and deferred until the rest of the roadmap is complete
-and the user authorizes its resumption. Do not resume publication/gateway work as a prerequisite for idea
+The original product roadmap is 65% after P2 was reconciled with completed UKG.
+W1–W6 and UKG U0–U5 are complete within their scoped gates. P6's offline subtrack
+is 80%, but live empirical acceptance remains deferred; P5 enterprise work remains
+deferred. Read the current table at the top of docs/IMPLEMENTATION_PLAN.md for
+weights and gate status; historical deferrals below it are not current status.
+Idea-only input remains the default; completed local UKG grounding is optional.
+No new source-grounding capability, publication/gateway rollout or enterprise work
+is authorized by this status reconciliation or required for ordinary idea
 discussions. Keep disagreement and missing final positions explicit; matching
 recommendations are not proof of correctness. Do not add hidden synthesis calls.
 Live acceptance requires separate user authorization. Keep the application's

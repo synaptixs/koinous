@@ -1,23 +1,36 @@
-# Active P6 evaluation and operations (2026-11-02)
+# Current Synqo product roadmap — reconciled December 4, 2026
 
-Historical November2 request resumed original P6 only; December2 U1 authorization
-is recorded below and supersedes the PKG deferral for that scope. This section supersedes the
-W1–W6-only reporting instruction in AGENTS.md; the completed workflow remains
-100% within its narrower scope. P2 and P5 remain deferred. No authentication or
-model calls are authorized by this plan. Original weights and history are preserved.
+The completed UKG track (U0–U5, PR31 merged at 9da0f0a7) now satisfies P2 through
+its explicitly accepted optional local immutable source-grounding profile. The
+original architecture permits a read-only MCP gateway or a curated pinned local
+snapshot; UKG supplies the Spine adapter, revision/provenance validation, grounded
+collaboration, saved evidence and offline acceptance for that local profile.
+This reconciliation credits P2 once; UKG's subphase percentages are not added to
+the overall denominator. Remote published-PKG publisher/gateway interoperability
+was not certified by UKG, and shared/enterprise deployment remains deferred.
+
+Original P0–P6 effort units and the 30-unit denominator are unchanged. W1–W6 and
+UKG remain 100% within their own scoped gates. P5 enterprise and P6 live empirical
+acceptance remain deferred; no authentication, provider run or model spending is
+authorized. The current table below supersedes older status tables and deferral
+wording retained in the dated implementation history.
 
 | Overall phase | Effort units / weight | Gate | Counted |
 |---|---|---|---|
 | P0 Local prototype | 2.5 / 8.33% | Passed | 1/1 |
 | P1 Providers | 4 / 13.33% | Historical gate passed; corporate same-provider acceptance pending, Grok off | 1/1 |
-| P2 PKG | 5 / 16.67% | Deferred | 0/1 |
+| P2 PKG / UKG source grounding | 5 / 16.67% | Passed: accepted local immutable UKG profile; U0–U5 complete, PR31 merged | 1/1 |
 | P3 Claims | 4 / 13.33% | Passed offline | 1/1 |
 | P4 Bounds/lifecycle | 4 / 13.33% | Passed revised offline gate | 1/1 |
 | P5 Enterprise | 6.5 / 21.67% | Partial foundations; final gate deferred | 0/1 |
-| P6 Evaluation/operations | 4 / 13.33% | In progress; empirical gate required | 0/1 |
+| P6 Evaluation/operations | 4 / 13.33% | Offline track 80%; live empirical gate deferred | 0/1 |
 
-Overall remains 14.5/30 = 48.33% until P6's complete gate passes.
-New P6 weights below partition its work for tracking, not the overall gate.
+**Overall: 19.5/30 = 65.00%.** Previously counted 14.5 units plus P2's 5 units = 19.5.
+The increase is 16.67 percentage points; neither weights nor denominator changed.
+P5's 6.5 units and P6's 4 units remain uncounted (35% of the roadmap). P6's 80% offline
+subtrack is reported separately and contributes no fractional top-level credit:
+the original single complete-phase gate remains 0/1 until empirical acceptance.
+The P6 weights below partition that work for tracking, not the overall gate.
 
 | P6 track phase | Weight | Finite acceptance gate | State |
 |---|---:|---|---|
@@ -25,7 +38,7 @@ New P6 weights below partition its work for tracking, not the overall gate.
 | E2 Harness | 25% | Offline preflight, bounded execution, immutable evidence, blind packets | Passed offline: 1/1 |
 | E3 Observability/faults | 20% | Local report, proposed SLOs, timeout/cancel/invalid/missing-usage/cleanup tests | Passed offline: 1/1 |
 | E4 Operations/delivery | 15% | Playbook, full quality gate, reviewable PR | Passed offline: 1/1 |
-| E5 Empirical acceptance | 20% | Authorized roster/run, independent blind grades, honest comparative result | Pending authorization: 0/1 |
+| E5 Empirical acceptance | 20% | Authorized roster/run, independent blind grades, honest comparative result | Deferred; no live run authorized: 0/1 |
 
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
