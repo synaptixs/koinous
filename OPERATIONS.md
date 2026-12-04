@@ -1,7 +1,10 @@
 # Local evaluation and operations
 
 This playbook covers one trusted workstation and P6 evaluation. It does not deliver
-enterprise deployment, corporate account verification or PKG integration. Use only
+enterprise deployment or corporate account verification. Optional local UKG/P2
+source grounding is complete and documented below; remote publication and shared
+enterprise grounding are not certified. P5 enterprise and new P6 live runs remain
+deferred. Use only
 personal or enterprise provider account login for cloud models; no API-key fallback. Local Ollama requires no
 login; Ollama Cloud uses `ollama signin` through the workstation daemon. See
 [Ollama setup](DEMO.md#ollama-cloud--local). The P6 evaluation harness remains
@@ -166,7 +169,9 @@ ends. Never delete historical source evidence to make a result appear cleaner.
 Known USD is partial provider accounting, not a subscription invoice; Codex USD is
 unknown. No API-price substitution. Cache/reasoning counters are breakdowns. Proposed
 SLOs are not accepted or measured production guarantees. Empty/invalid answers and
-missing coverage count as gaps, never consensus. No P2/P5 completion is implied.
+missing coverage count as gaps, never consensus. The P6 protocol itself implies no
+P2/P5 completion; P2 was separately accepted through UKG (PR31), while P5 remains
+deferred.
 
 
 ## Optional local knowledge previews

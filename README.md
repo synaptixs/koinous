@@ -10,8 +10,8 @@ attributed recommendation, alternatives, risks, and next steps.
 
 > **Prototype status:** the mock workflow and offline checks pass. Bounded live
 > discussions have been exercised, but they do not establish general reliability,
-> better answers, or production readiness. Enterprise hardening and PKG integration
-> remain deferred. See [Current status](#current-status).
+> better answers, or production readiness. Optional local UKG grounding is complete;
+> enterprise hardening and live empirical acceptance remain deferred. See [Current status](#current-status).
 
 The repository/package name and `KOINOUS_*` settings retain their existing names
 for compatibility. Saved discussions continue to open unchanged.
@@ -344,12 +344,16 @@ field limits, and saved-session compatibility.
 | **Empirical acceptance** | Heldout and independent human-review gates remain incomplete; no superiority claim |
 | **Personal/enterprise provider accounts** | Browser account login and provider-managed SSO wording supported; selected corporate workspace, organization entitlement and quota are not verified by login status |
 | **Optional research** | None by default; Wikipedia, Brave web-search snippets, or both; shared recorded evidence and no implicit fallback |
-| **PKG and enterprise work** | Deferred; neither is required for the ordinary idea-discussion workflow |
+| **PKG / UKG source grounding (P2)** | Complete for the accepted local immutable 2.1/spine-hybrid-v1 profile; optional for idea discussions |
+| **Enterprise work (P5)** | Deferred; shared tenant/provider/knowledge isolation and deployment acceptance are not claimed |
 
-The latest offline gate passed **TypeScript, 610 Node tests, and 33 Python
-tests**. These checks validate software behavior; they do not establish answer quality.
-The original roadmap remains **48.33%**, with **P6 at 80%**. Those figures describe
-its broader acceptance gates, not the usability of every shipped feature.
+The UKG acceptance gate in PR31 passed **TypeScript, 750 Node tests, 33 guest Python
+cases**, and the separate installed-runtime knowledge/consumer suites (**19+32**).
+These checks validate software behavior; they do not establish answer quality.
+The original P0–P6 roadmap is now **65% (19.5/30 effort units)**: P2 receives its
+existing 5-unit weight after UKG acceptance. **P6 remains 80%** on its separate
+offline subtrack; its live empirical gate and P5 enterprise remain deferred.
+[Current roadmap and exact weights](docs/IMPLEMENTATION_PLAN.md).
 
 ## Development
 
