@@ -197,7 +197,7 @@ test('knowledge UI stays off without requests, invalidates previews and navigate
 test('tenant routes deny workstation knowledge catalog and previews before reading local registry',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'synqo-u4-protected-')),token='offline-test-token-'+ 'a'.repeat(40);
  const app=createProtectedApplication({root:dir,mode:'mock',principals:[{subject:'offline',tenant:'fixture',tokenSha256:digest(token)}]});t.after(async()=>{await app.shutdown();rmSync(dir,{recursive:true,force:true});});
- for(const [url,method] of [['/api/knowledge','GET'],['/api/knowledge/preview','POST'],['/api/knowledge/discard','POST'],['/api/knowledge/inspect','POST'],['/api/knowledge/register','POST'],['/api/knowledge/build','POST']]){
+ for(const [url,method] of [['/api/knowledge','GET'],['/api/knowledge/preview','POST'],['/api/knowledge/discard','POST'],['/api/knowledge/inspect','POST'],['/api/knowledge/register','POST'],['/api/knowledge/build','POST'],['/api/knowledge/collections','POST'],['/api/knowledge/collections/00000000-0000-0000-0000-000000000000','GET'],['/api/knowledge/collections/00000000-0000-0000-0000-000000000000/export','GET']]){
   const req=Object.assign(Readable.from(method==='POST'?['{}']:[]),{url,method,headers:{host:'127.0.0.1:3031',authorization:'Bearer '+token}});let status=0,text='';
   await app.handler(req as unknown as IncomingMessage,{writeHead(code:number){status=code;return this;},end(value=''){text+=value;}} as unknown as ServerResponse);
   assert.equal(status,403);assert.match(text,/tenant_knowledge_isolation_pending/);assert.ok(!text.includes('/operator/'));
@@ -256,8 +256,9 @@ test('existing Spine folder registration displays the generation commit and stal
  assert.match(e.knowledgeStatus.textContent,/92 existing Spine pages/);assert.match(e.knowledgeStatus.textContent,/3\.75\.0/);assert.ok(e.knowledgeStatus.textContent.includes('a'.repeat(40)));assert.match(e.knowledgeStatus.textContent,/predates.*HEAD/);assert.deepEqual(requests,['/api/knowledge/register']);assert.match(u.api.error(),/Preview/);
 });
 
-test('full evidence exceeds legacy excerpt and prompt limits, reaches fake collaborators intact and replays offline',async t=>{
+for(const complete of [false,true])test((complete?'complete ranking':'full evidence')+' exceeds legacy excerpt and prompt limits, reaches fake collaborators intact and replays offline',async t=>{
  const f=fixture(t,1,true),p=await f.setup.preview(f.request);assert.equal(p.evidence.knowledge!.profile,'spine-hybrid-full-v1');assert.ok(p.evidence.knowledge!.items[0].text.length>12000);
+ if(complete){const pack=structuredClone(p.evidence.knowledge!);pack.contractVersion='2.3.0';pack.profile='spine-hybrid-all-v1';pack.counts.total=pack.counts.nativeReturned;pack.counts.truncated=false;pack.counts.limitReached=false;pack.coverage.rankingComplete=true;pack.origin.forEach(o=>{o.tool='spine.hybrid.all';});const {packSha256:_,...unsigned}=pack;pack.packSha256=sha256(canonicalJSON(unsigned));p.evidence=knowledgeEvidence(pack);p.presentation=presentationFor(p.presentation.snapshot,p.evidence);}
  const received:string[]=[];const engine=new Engine(s=>adapters(s).map(a=>({...a,run:async(prompt:string,round:number)=>{received.push(prompt);return a.run(prompt,round);}})),f.dir);
  const s=engine.create('Review the complete message',3,selection,{workflowMode:'targeted',grounding:'configured',preparedKnowledge:{evidence:p.evidence,presentation:p.presentation}});await engine.run(s);
  assert.ok(received.length>=2,JSON.stringify(s.events.filter(e=>e.type.includes('error')||e.type.includes('stopped'))));for(const prompt of received){const facts=JSON.parse(prompt.split('TASK DATA:\n')[1].split('\n')[0]);assert.equal(JSON.parse(facts.evidence).items[0].text,p.evidence.knowledge!.items[0].text);}
@@ -274,4 +275,17 @@ test('full evidence UI requests full context and invalidates a preview when deta
  const u=ui(async(url,options)=>({ok:true,json:async()=>url==='/api/knowledge'?{snapshots:[f.snapshot]}:{...p,expiresAt:Date.now()+300000,request:sent=JSON.parse(options.body)}}));const e=u.elements;
  e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDetail.value='full';await e.loadKnowledge.onclick!();e.knowledgeSnapshot.value=f.snapshot.snapshotId;e.knowledgeSnapshot.onchange!();e.knowledgeQuery.value='cacheKey';e.knowledgeTopK.value='50';await e.previewKnowledge.onclick!();assert.equal(sent.evidenceMode,'full');assert.equal(sent.topK,50);assert.match(e.knowledgeStatus.textContent,/Full evidence retained/);assert.equal(u.api.error(),'');
  e.knowledgeDetail.value='compact';e.knowledgeDetail.onchange!();assert.equal(e.knowledgeTopK.value,'20');assert.match(u.api.error(),/Preview/);
+});
+
+
+test('complete ranking UI pages without trimming and retains inspection after whole-context refusal',async t=>{
+ const f=fixture(t),sent:string[]=[];
+ const makePage=(offset=0)=>({handle:'collection',collectionId:'hash',complete:true,total:251,documentTotal:80,config:{pool:301},offset,pageSize:50,previousOffset:offset?offset-50:null,nextOffset:offset+50<251?offset+50:null,items:[{rank:offset+1,nativeEntityId:'native'+offset,name:'ledger',path:'src/policy.py',line:1,kind:'Function',foundBy:'name',documents:[{nativeEntityId:'doc:README.md#policy',path:'README.md',line:1}]}]});
+ const u=ui(async(url,options)=>{sent.push(url);if(url==='/api/knowledge')return {ok:true,json:async()=>({snapshots:[f.snapshot]})};if(url==='/api/knowledge/collections')return {ok:true,json:async()=>makePage()};if(url.includes('?offset='))return {ok:true,json:async()=>makePage(Number(new URL(url,'http://offline').searchParams.get('offset')))};if(url.endsWith('/item'))return {ok:true,json:async()=>({available:true,item:{text:'EXACT_FULL_EXCERPT'}})};if(url.endsWith('/prepare'))return {ok:false,json:async()=>({error:'Complete context exceeds a resource limit. No subset selected.'})};return {ok:true,json:async()=>({ok:true})};});
+ const e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDetail.value='all';await e.loadKnowledge.onclick!();e.knowledgeSnapshot.value=f.snapshot.snapshotId;e.knowledgeSnapshot.onchange!();await e.previewKnowledge.onclick!();u.api.setBusy(false);
+ assert.match(e.knowledgeCollection.textContent,/of 251/);assert.match(u.api.error(),/Prepare all results/);assert.equal(e.knowledgeTopKControls.hidden,true);assert.equal(u.api.capture().evidenceMode,'all');
+ const navigation=e.knowledgeCollection.children[4];await navigation.children[1].onclick!();assert.match(e.knowledgeCollection.textContent,/Showing 51/);
+ const detail=e.knowledgeCollection.children[5];await detail.children[2].onclick!();assert.match(detail.textContent,/EXACT_FULL_EXCERPT/);
+ await e.prepareAllKnowledge.onclick!();assert.match(e.knowledgeStatus.textContent,/No subset selected/);assert.match(e.knowledgeCollection.textContent,/of 251/);assert.match(u.api.error(),/Prepare all results/);assert.ok(!sent.some(x=>x==='/api/sessions'));
+ e.knowledgeQuery.value='new';e.knowledgeQuery.oninput!();assert.equal(e.knowledgeCollection.textContent,'');assert.match(u.api.error(),/Search all ranked/);
 });
