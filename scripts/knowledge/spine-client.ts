@@ -13,7 +13,7 @@ async function run(){
  const input=object(JSON.parse(readFileSync(process.argv[2]!, 'utf8')));
  const root=String(input.root), python=String(input.python), query=String(input.query);
  const topK=input.topK as number, contexts=input.context as string[];
- if(!root.startsWith('/')||!python.startsWith('/')||!Number.isInteger(topK)||topK<1||topK>20||!Array.isArray(contexts)||contexts.length>3||contexts.some(t=>!allowed.has(t)||t==='search_graph'))throw Error('BACKEND_FAILURE');
+ if(!root.startsWith('/')||!python.startsWith('/')||!Number.isInteger(topK)||topK<1||topK>50||!Array.isArray(contexts)||contexts.length>3||contexts.some(t=>!allowed.has(t)||t==='search_graph'))throw Error('BACKEND_FAILURE');
  const client=new Client({name:'synqo-spine-consumer',version:'2.1.0'});
  const env:Record<string,string>={SYNQO_SPINE_GUARD_REPORT:join(dirname(root),'guard.json'),PATH:process.env.PATH||'/usr/bin:/bin',SPINE_EMBED_MODEL:'none',HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',ORCHESTRATOR_PKG_CACHE_DIR:join(dirname(root),'cache'),ORCHESTRATOR_VECTOR_CACHE_DIR:join(dirname(root),'vectors'),SPINE_MODEL_DIR:join(dirname(root),'no-models'),KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'};
  if(typeof input.nativeFactsSha256!=='string'||!/^[a-f0-9]{64}$/.test(input.nativeFactsSha256))throw Error('BACKEND_FAILURE');

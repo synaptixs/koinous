@@ -12,7 +12,7 @@
     const old=preview;preview=null;void discard(old?.handle);
     $('knowledgePreview').replaceChildren();$('knowledgeStatus').textContent=enabled()?message:'Knowledge is off. The idea and optional context are sufficient.';
   }
-  function currentRequest(){const s=selected();return {version:1,snapshotId:s?.snapshotId,sourceIds:s?.sources.map(s=>s.sourceId)||[],query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value,topK:Number($('knowledgeTopK').value)};}
+  function currentRequest(){const s=selected();return {version:1,snapshotId:s?.snapshotId,sourceIds:s?.sources.map(s=>s.sourceId)||[],query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value,topK:Number($('knowledgeTopK').value),evidenceMode:$('knowledgeDetail').value==='full'?'full':'compact'};}
   function error(){
     if(!enabled())return '';
     if($('researchMode').value!=='none')return 'Choose Knowledge or public research for this discussion.';
@@ -31,6 +31,7 @@
   function coverage(pack,root){
     root.append(node('p',pack.counts.returned+' excerpts; total matches unknown. Native returned '+pack.counts.nativeReturned+'. Internal visited count unknown. Limit reached: '+pack.counts.limitReached+'; pack limited: '+pack.counts.packLimited+'.'),node('p','Retrieval legs: '+pack.legsUsed.join(', ')+'; semantic: '+pack.semantic+'. Associated documents only. Independent prose-only retrieval and strict internal traversal bounds are unsupported. References establish availability, not truth or recommendation quality.'));
     root.append(node('p','Query: '+pack.query+' · purpose: '+pack.purpose+' · pack '+pack.packSha256));
+    if(pack.counts.nativeDocuments){const d=pack.counts.nativeDocuments;root.append(node('p','Associated documents: '+d.returned+' returned of '+(d.total===null?'unknown total':d.total)+'. Native document limit reached: '+d.truncated+'.'));}
     const limits=node('details');limits.append(node('summary','Limits, omissions and relationships'),node('pre',JSON.stringify({limits:pack.limits,coverage:pack.coverage,counts:pack.counts,omitted:pack.omitted,origin:pack.origin,relationships:pack.relationships,relationshipCounts:pack.relationshipCounts},null,2)));root.append(limits);
   }
   function catalogue(items,selection=''){
@@ -75,7 +76,7 @@
       if(version!==generation){void discard(data.handle);return;}preview=data;
       const root=$('knowledgePreview');coverage(data.evidence.knowledge,root);
       for(const i of data.evidence.knowledge.items){const details=node('details');details.append(node('summary',i.evidenceId+' · '+i.sourceId+' · lines '+i.locator.startLine+'–'+i.locator.endLine),node('pre',i.text));root.append(details);}
-      $('knowledgeStatus').textContent='Preview ready for five minutes. Start uses this exact pack; changing scope or query requires another preview.';
+      $('knowledgeStatus').textContent='Preview ready for five minutes. '+(data.evidence.knowledge.profile==='spine-hybrid-full-v1'?'Full evidence retained without budget omissions. ':'')+'Start uses this exact pack; changing scope or query requires another preview.';
     }catch(e){if(version===generation)$('knowledgeStatus').textContent=e.name==='AbortError'?'Preview cancelled. Preview again before starting.':e.message||'Preview unavailable. Turn Knowledge off or preview again.';}
     finally{if(version===generation){loading=false;notify();}}
   }
@@ -111,14 +112,15 @@
     section.append(node('p','Citations establish availability, not truth. Missing-evidence requests do not cause another search or model call.'));root.append(section);
   }
   const api=globalThis.synqoKnowledge={onchange:null,error,showEvidence,assessment,
-    setBusy(value){busy=value;for(const id of ['knowledgeMode','knowledgeSnapshot','knowledgePurpose','knowledgeQuery','knowledgeTopK','loadKnowledge','previewKnowledge','knowledgeAction','knowledgeDirectory','knowledgeRepositoryPath','knowledgeCommit','knowledgeProjectId','knowledgeRepositoryId','knowledgeCodePaths','knowledgeDocuments','registerKnowledge','inspectKnowledge','buildKnowledge'])$(id).disabled=busy||loading;$('cancelKnowledge').disabled=busy||!loading;},
+    setBusy(value){busy=value;for(const id of ['knowledgeMode','knowledgeSnapshot','knowledgeDetail','knowledgePurpose','knowledgeQuery','knowledgeTopK','loadKnowledge','previewKnowledge','knowledgeAction','knowledgeDirectory','knowledgeRepositoryPath','knowledgeCommit','knowledgeProjectId','knowledgeRepositoryId','knowledgeCodePaths','knowledgeDocuments','registerKnowledge','inspectKnowledge','buildKnowledge'])$(id).disabled=busy||loading;$('cancelKnowledge').disabled=busy||!loading;},
     selection(){if(error())throw Error(error());return enabled()?{version:1,handle:preview.handle,request:preview.request}:null;},
     capture(){return {mode:$('knowledgeMode').value,snapshotId:$('knowledgeSnapshot').value,query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value,topK:$('knowledgeTopK').value};},
-    restore(saved){invalidate();$('knowledgeMode').value=saved?.mode||'off';$('knowledgeSnapshot').value=saved?.snapshotId||'';$('knowledgeQuery').value=saved?.query||'';$('knowledgePurpose').value=saved?.purpose||'idea';$('knowledgeTopK').value=saved?.topK||'8';$('knowledgeControls').hidden=!enabled();$('knowledgeStatus').textContent=enabled()?'Setup restored. Preview the selected scope before starting.':'Knowledge is off. The idea and optional context are sufficient.';scope();},
+    restore(saved){invalidate();$('knowledgeMode').value=saved?.mode||'off';$('knowledgeSnapshot').value=saved?.snapshotId||'';$('knowledgeQuery').value=saved?.query||'';$('knowledgeDetail').value=saved?.evidenceMode||'full';$('knowledgePurpose').value=saved?.purpose||'idea';$('knowledgeTopK').value=saved?.topK||'50';$('knowledgeControls').hidden=!enabled();$('knowledgeStatus').textContent=enabled()?'Setup restored. Preview the selected scope before starting.':'Knowledge is off. The idea and optional context are sufficient.';scope();},
     summary(){return enabled()?'knowledge '+(selected()?.projectId||'not selected'):'knowledge off';},
     failedStart(handle){return discard(handle);},
     started(){preview=null;$('knowledgePreview').replaceChildren();$('knowledgeStatus').textContent='Preview submitted. Results retain the pinned pack; preview again for another discussion.';showEvidence(null);},
   };
+  $('knowledgeDetail').onchange=()=>{if($('knowledgeDetail').value!=='full'&&Number($('knowledgeTopK').value)>20)$('knowledgeTopK').value='20';invalidate();notify();};
   $('knowledgeMode').onchange=()=>{invalidate();$('knowledgeControls').hidden=!enabled();if(enabled()&&!$('knowledgeQuery').value)$('knowledgeQuery').value=$('question').value;notify();};
   for(const id of ['knowledgeSnapshot','knowledgePurpose','knowledgeQuery','knowledgeTopK'])$(id)[id==='knowledgeQuery'?'oninput':'onchange']=()=>{invalidate();scope();notify();};
   $('knowledgeRepositoryPath').oninput=()=>{$('knowledgeCommit').value='HEAD';$('knowledgeCodePaths').value='';$('knowledgeDocuments').value='';$('knowledgeInventory').replaceChildren();};

@@ -10,7 +10,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import {runInNewContext} from 'node:vm';
 import {KnowledgeSetup} from '../src/knowledge-setup.ts';
 import {snapshotView,presentationFor,validatePresentation} from '../src/knowledge-view.ts';
-import {savedKnowledge,standaloneReport,boundedExport} from '../src/knowledge-export.ts';
+import {savedKnowledge,standaloneReport,boundedExport,knowledgeAppendix} from '../src/knowledge-export.ts';
 import {knowledgeEvidence} from '../src/knowledge-pack.ts';
 import {knowledgeFixture} from './helpers/knowledge-fixture.ts';
 import {canonicalJSON,sha256} from '../src/published-pkg.ts';
@@ -23,10 +23,11 @@ import type {Session} from '../src/core.ts';
 import type {KnowledgeRequest} from '../src/knowledge-client.ts';
 
 const selection={providers:['claude','codex'] as const,models:{claude:'offline-author',codex:'offline-reviewer'}};
-function fixture(t:test.TestContext,sourceCount=1){
+function fixture(t:test.TestContext,sourceCount=1,full=false){
  const dir=mkdtempSync(join(tmpdir(),'synqo-u4-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const p=knowledgeFixture().knowledge!;
- p.items[0].text='export const message = "<script>alert(1)</script> café 🐾";\n';
+ p.items[0].text='export const message = "<script>alert(1)</script> café 🐾'+(full?'FULL_CONTEXT_'.repeat(2200):'')+'";\n';
+ if(full){p.contractVersion='2.2.0';p.profile='spine-hybrid-full-v1';p.limits.maxPromptChars=8*1024*1024;p.counts.nativeDocuments={returned:0,total:0,truncated:false};}
  p.items[0].textSha256=sha256(p.items[0].text);p.items[0].sourceContentSha256=p.items[0].textSha256;
  const manifest={projectId:p.projectId,scopeHash:p.scopeHash,repository:{repositoryId:'fixture',commitSha:'d'.repeat(40),clean:true},sources:[{sourceId:'source1',kind:'code',path:'src/message.ts',revision:{kind:'git',id:'d'.repeat(40)},contentSha256:p.items[0].sourceContentSha256,language:'typescript',format:'code'}],completeness:'complete',trust:'local-content-pinned'};
  for(let i=1;i<sourceCount;i++)manifest.sources.push({...manifest.sources[0],sourceId:'source'+String(i+1).padStart(64,'0'),path:`src/file${i}.ts`});
@@ -34,14 +35,14 @@ function fixture(t:test.TestContext,sourceCount=1){
  p.manifestSha256=sha256(canonicalJSON(manifest));p.snapshotId='ukg:'+p.manifestSha256;
  const seal=()=>{const {packSha256:_,...unsigned}=p;p.packSha256=sha256(canonicalJSON(unsigned));return knowledgeEvidence(p);};
  const result={kind:'snapshot',manifest,manifestSha256:p.manifestSha256,snapshotId:p.snapshotId};
- const snapshot=snapshotView(result),request={version:1 as const,snapshotId:snapshot.snapshotId,sourceIds:snapshot.sources.map(s=>s.sourceId),query:'cacheKey',purpose:'enhancement',topK:8};
+ const snapshot=snapshotView(result),request={version:1 as const,snapshotId:snapshot.snapshotId,sourceIds:snapshot.sources.map(s=>s.sourceId),query:'cacheKey',purpose:'enhancement',topK:8,...(full?{evidenceMode:'full' as const}:{})};
  const entry={projectId:p.projectId,snapshotId:p.snapshotId,scopeHash:p.scopeHash,manifestSha256:p.manifestSha256,directory:'/private/operator/snapshot',packs:[]};
  const registry=join(dir,'registry.json');writeFileSync(registry,JSON.stringify({version:1,snapshots:[entry]}));
  let time=1000,reads=0;const requests:KnowledgeRequest[][]=[];
  const worker=async(_env:NodeJS.ProcessEnv,rs:KnowledgeRequest[],signal?:AbortSignal)=>{signal?.throwIfAborted();requests.push(rs);return rs.map(r=>{
   if(r.method==='knowledge.describe')return {available:true,readOnly:true,modelPolicy:'none',profile:'spine-hybrid-v1'};
   if(r.method==='knowledge.snapshot')return result;
-  reads++;const pack=structuredClone(p);pack.query=r.params.query as string;pack.purpose=r.params.purpose as string;pack.limits=r.params.limits as typeof p.limits;
+  reads++;const pack=structuredClone(p);pack.contractVersion=r.params.contractVersion as typeof p.contractVersion;pack.profile=r.params.profile as typeof p.profile;pack.query=r.params.query as string;pack.purpose=r.params.purpose as string;pack.limits=r.params.limits as typeof p.limits;
   const {packSha256:_,...unsigned}=pack;pack.packSha256=sha256(canonicalJSON(unsigned));
   return {kind:'evidence',modelsCalled:0,diagnostics:{guard:{pinVerified:true,modelCallsAllowed:false,blockedAttempts:[]}},pack};
  });};
@@ -178,7 +179,7 @@ class Element {
 }
 function ui(fetcher:(url:string,options?:any)=>Promise<any>){
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),elements=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element()]));
- Object.assign(elements.knowledgeMode,{value:'off'});elements.knowledgeTopK.value='8';elements.knowledgePurpose.value='idea';elements.researchMode.value='none';elements.question.value='Idea';
+ Object.assign(elements.knowledgeMode,{value:'off'});elements.knowledgeDetail.value='compact';elements.knowledgeTopK.value='8';elements.knowledgePurpose.value='idea';elements.researchMode.value='none';elements.question.value='Idea';
  const context:any={document:{getElementById:(id:string)=>elements[id],createElement:(tag:string)=>new Element(tag)},fetch:fetcher,AbortController,Date,JSON};
  runInNewContext(readFileSync(new URL('../public/knowledge-ui.js',import.meta.url),'utf8'),context);return {elements,api:context.synqoKnowledge};
 }
@@ -253,4 +254,24 @@ test('existing Spine folder registration displays the generation commit and stal
  const u=ui(async(url)=>{requests.push(url);return {ok:true,json:async()=>({added:true,snapshotId:f.snapshot.snapshotId,snapshots:[f.snapshot],import:{documents:92,generatedBySpine:'3.75.0',sourceCommit:'a'.repeat(40),staleAgainstHead:true}})};});
  const e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDirectory.value='/source/episteme';await e.registerKnowledge.onclick!();
  assert.match(e.knowledgeStatus.textContent,/92 existing Spine pages/);assert.match(e.knowledgeStatus.textContent,/3\.75\.0/);assert.ok(e.knowledgeStatus.textContent.includes('a'.repeat(40)));assert.match(e.knowledgeStatus.textContent,/predates.*HEAD/);assert.deepEqual(requests,['/api/knowledge/register']);assert.match(u.api.error(),/Preview/);
+});
+
+test('full evidence exceeds legacy excerpt and prompt limits, reaches fake collaborators intact and replays offline',async t=>{
+ const f=fixture(t,1,true),p=await f.setup.preview(f.request);assert.equal(p.evidence.knowledge!.profile,'spine-hybrid-full-v1');assert.ok(p.evidence.knowledge!.items[0].text.length>12000);
+ const received:string[]=[];const engine=new Engine(s=>adapters(s).map(a=>({...a,run:async(prompt:string,round:number)=>{received.push(prompt);return a.run(prompt,round);}})),f.dir);
+ const s=engine.create('Review the complete message',3,selection,{workflowMode:'targeted',grounding:'configured',preparedKnowledge:{evidence:p.evidence,presentation:p.presentation}});await engine.run(s);
+ assert.ok(received.length>=2,JSON.stringify(s.events.filter(e=>e.type.includes('error')||e.type.includes('stopped'))));for(const prompt of received){const facts=JSON.parse(prompt.split('TASK DATA:\n')[1].split('\n')[0]);assert.equal(JSON.parse(facts.evidence).items[0].text,p.evidence.knowledge!.items[0].text);}
+ const app=createApplication({mode:'real',outputDir:f.dir,adapterFactory:()=>{throw Error('No provider permitted');}});t.after(()=>app.shutdown());
+ const reopened=await call(app,`/api/sessions/${s.id}/report?format=json`);assert.equal(reopened.status,200);const saved=JSON.parse(reopened.text);assert.deepEqual(saved.evidence.knowledge,p.evidence.knowledge);
+ for(const format of ['html','original'])assert.equal((await call(app,`/api/sessions/${s.id}/report?format=${format}`)).status,200);
+ assert.throws(()=>boundedExport('x'.repeat(4*1024*1024+1)));assert.equal(boundedExport('x'.repeat(4*1024*1024+1),true).length,4*1024*1024+1);
+ const bad=structuredClone(p.evidence.knowledge!);bad.items[0].text+='tampered';const {packSha256:_,...unsigned}=bad;bad.packSha256=sha256(canonicalJSON(unsigned));assert.throws(()=>knowledgeEvidence(bad));
+ const manyTicks=structuredClone(p.evidence.knowledge!);manyTicks.items[0].text='`a'.repeat(150000);manyTicks.items[0].textSha256=sha256(manyTicks.items[0].text);const {packSha256:__,...tickUnsigned}=manyTicks;manyTicks.packSha256=sha256(canonicalJSON(tickUnsigned));assert.ok(knowledgeAppendix({...s,knowledgePresentation:undefined,evidence:knowledgeEvidence(manyTicks)}).includes(manyTicks.items[0].text));
+});
+
+test('full evidence UI requests full context and invalidates a preview when detail changes',async t=>{
+ const f=fixture(t,1,true),p=await f.setup.preview(f.request);let sent:any;
+ const u=ui(async(url,options)=>({ok:true,json:async()=>url==='/api/knowledge'?{snapshots:[f.snapshot]}:{...p,expiresAt:Date.now()+300000,request:sent=JSON.parse(options.body)}}));const e=u.elements;
+ e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDetail.value='full';await e.loadKnowledge.onclick!();e.knowledgeSnapshot.value=f.snapshot.snapshotId;e.knowledgeSnapshot.onchange!();e.knowledgeQuery.value='cacheKey';e.knowledgeTopK.value='50';await e.previewKnowledge.onclick!();assert.equal(sent.evidenceMode,'full');assert.equal(sent.topK,50);assert.match(e.knowledgeStatus.textContent,/Full evidence retained/);assert.equal(u.api.error(),'');
+ e.knowledgeDetail.value='compact';e.knowledgeDetail.onchange!();assert.equal(e.knowledgeTopK.value,'20');assert.match(u.api.error(),/Preview/);
 });

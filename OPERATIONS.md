@@ -236,3 +236,17 @@ entries. For stale lock recovery, first confirm the owning process has stopped.
 Cancelled requests may have committed immediately before cancellation; reload the
 catalog before retrying. Preserve old directories and saved discussions.
 See [both registration flows](knowledge/README.md#add-graphs-from-different-repositories).
+
+## Full knowledge evidence
+
+Knowledge setup now defaults to Full detail:2.2.0/spine-hybrid-full-v1, up to50
+native symbols plus associated documentation. No snapshot rebuild is needed to
+recover large excerpts from existing content-pinned sources. Compact keeps the
+legacy2.1.0 profile and its caps. All provider calls remain explicitly user-started.
+Full evidence can be substantially larger; the app sends it unchanged and provider
+context limits still apply. A full resource-limit failure refuses the preview and
+never silently drops evidence. Full RPC output is bounded at16MiB and prompt
+projection at8Mi UTF-16 units. Full exports allow128MiB; saved event/report reads
+allow128MiB/64MiB. Legacy export and retrieval bounds remain. Do not interpret a
+zero-omission full pack as exhaustive backend coverage; inspect native result and
+document-limit indicators. No live model context acceptance is claimed here.

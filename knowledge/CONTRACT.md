@@ -237,3 +237,24 @@ extraction/document binding again on large snapshots. Hash mismatch and a differ
 repository root are refused. Original installed Spine files and shared servers are
 unchanged. This is an explicit adapter admission change, not a new ranker or semantic
 profile; semantic models and independent prose-only retrieval remain disabled.
+
+## Full retrieved-evidence profile — December4, 2026
+
+The explicit2.2.0/spine-hybrid-full-v1 profile adds an independent closed schema,
+without rewriting frozen2.0/2.1 contracts or their saved evidence. It preserves
+native search/ranking, source scope, backend pin and semantic=none. All returned
+candidates with exact resolvable text are retained; formerly oversized excerpts
+are recovered from validated source bytes at native provenance ranges. Full pack
+validation rejects pack-budget omissions. Unresolvable/empty text remains explicit;
+missing native end lines are never inferred. Saved full packs resolve exactly.
+
+TopK may reach the native50-symbol limit; native associated-doc returned/total/
+truncated standing is recorded separately. This does not certify exhaustive code
+retrieval or independent prose retrieval. Full means no Synqo budget omissions
+within that returned set, not all relevant code or every node of the repository.
+
+Full transport permits16MiB and a maximum8Mi UTF-16-unit prompt projection. Exceeding
+resource bounds refuses the whole request; no clipped success or provider call is
+permitted. Full context remains immutable through targeted/discussion prompts and
+source-independent saved replay/export. Provider context acceptance is separate
+from source integrity and is not certified without authorized live evidence.

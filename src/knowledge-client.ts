@@ -14,11 +14,13 @@ export async function configuredKnowledge(env:NodeJS.ProcessEnv,signal?:AbortSig
  const raw=await readFile(requestFile,{encoding:'utf8',signal});
  if(Buffer.byteLength(raw)>128*1024)throw Error('Knowledge request exceeds limit');
  const params=JSON.parse(raw);
- if(!params||params.contractVersion!=='2.1.0'||params.profile!=='spine-hybrid-v1')throw Error('Explicit knowledge 2.1.0/spine-hybrid-v1 request required');
+ if(!params||!((params.contractVersion==='2.1.0'&&params.profile==='spine-hybrid-v1')||(params.contractVersion==='2.2.0'&&params.profile==='spine-hybrid-full-v1')))throw Error('Explicit supported knowledge contract/profile required');
  const [result]=await knowledgeWorker(env,[{id:'collaboration',method:'knowledge.retrieve',params}],signal);
  return checkedKnowledge(result,params);
 }
 export type KnowledgeRequest={id:string;method:'knowledge.describe'|'knowledge.snapshot'|'knowledge.retrieve';params:Record<string,unknown>};
+export class FullKnowledgeLimitError extends Error {constructor(){super('Full knowledge evidence exceeded a process resource limit. Nothing was clipped or sent to a provider. Use a more focused query.');}}
+const responseLimit=(r:KnowledgeRequest)=>r.method==='knowledge.snapshot'?2*1024*1024+4096:r.params.contractVersion==='2.2.0'&&r.params.profile==='spine-hybrid-full-v1'?16*1024*1024:256*1024;
 export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRequest[],signal?:AbortSignal):Promise<any[]> {
  const python=env.SYNQO_KNOWLEDGE_PYTHON,registry=env.SYNQO_KNOWLEDGE_REGISTRY;
  if(!python||!registry||![python,registry].every(isAbsolute)||requests.length<1||requests.length>9)throw Error('Knowledge runtime requires absolute operator configuration');
@@ -26,7 +28,7 @@ export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRe
  const script=fileURLToPath(new URL('../scripts/knowledge/main.py',import.meta.url));
  // Fixed worker/argv, no shell, no provider credentials or ambient Python settings.
  const child=exec(python,['-I','-B',script,'serve','--registry',registry],{
-  signal,timeout:30000,killSignal:'SIGTERM',maxBuffer:requests.reduce((size,r)=>size+(r.method==='knowledge.snapshot'?2*1024*1024+4096:256*1024)+1,0),
+  signal,timeout:30000,killSignal:'SIGTERM',maxBuffer:requests.reduce((size,r)=>size+responseLimit(r)+1,0),
   env:{PATH:`${dirname(process.execPath)}:/usr/bin:/bin`,SPINE_EMBED_MODEL:'none',KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'}
  });
  const closed=new Promise<void>(resolve=>child.child.once('close',()=>resolve()));
@@ -45,8 +47,9 @@ export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRe
  const rows=stdout.trim().split('\n');
  if(rows.length!==requests.length)throw Error('Invalid knowledge worker response');
  return rows.map((line,i)=>{
-  if(Buffer.byteLength(line)>(requests[i].method==='knowledge.snapshot'?2*1024*1024+4096:256*1024))throw Error('Knowledge response exceeds limit');
+  if(Buffer.byteLength(line)>responseLimit(requests[i]))throw Error('Knowledge response exceeds limit');
   const reply=JSON.parse(line);
+  if(reply.id===requests[i].id&&reply.jsonrpc==='2.0'&&reply.error?.data?.code==='LIMIT_EXCEEDED'&&requests[i].params.contractVersion==='2.2.0'&&requests[i].params.profile==='spine-hybrid-full-v1')throw new FullKnowledgeLimitError();
   if(reply.id!==requests[i].id||reply.jsonrpc!=='2.0'||reply.error||!reply.result)throw Error('Knowledge worker refused request');
   return reply.result;
  });

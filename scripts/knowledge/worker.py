@@ -9,6 +9,7 @@ import time
 from contract import (KnowledgeError, MAX_RESPONSE, MAX_MANIFEST, PIN, canonical, identity, parse,
                       read_file, require, sha, validate)
 from snapshot import Snapshot
+import full_evidence
 
 METHODS = {'knowledge.describe': 'DescribeRequest', 'knowledge.snapshot': 'SnapshotRequest',
            'knowledge.retrieve': 'RetrieveRequest', 'knowledge.resolve': 'ResolveRequest'}
@@ -35,10 +36,11 @@ class Adapter:
             require(isinstance(entry['packs'], list) and len(entry['packs']) <= 32, 'SCOPE_DENIED')
             for artifact in entry['packs']:
                 require(isinstance(artifact, dict) and set(artifact) == {'handle', 'sha256'}, 'SCOPE_DENIED')
-                raw_pack = read_file(snapshot.directory, artifact['handle'], MAX_RESPONSE)
+                raw_pack = read_file(snapshot.directory, artifact['handle'], full_evidence.MAX_RESPONSE)
                 require(sha(raw_pack) == artifact['sha256'], 'SNAPSHOT_MISMATCH')
                 pack = parse(raw_pack)
-                if pack.get('contractVersion') == '2.1.0':
+                require(len(raw_pack) <= (full_evidence.MAX_RESPONSE if full_evidence.enabled(pack) else MAX_RESPONSE), 'LIMIT_EXCEEDED')
+                if pack.get('contractVersion') in {'2.1.0', full_evidence.VERSION}:
                     from consumer import validate_pack
                     validate_pack(snapshot, pack)
                 else:
@@ -61,7 +63,7 @@ class Adapter:
         require(isinstance(request, dict))
         params = request.get('params', {})
         require(isinstance(params, dict))
-        if params.get('contractVersion') == '2.1.0':
+        if params.get('contractVersion') in {'2.1.0', full_evidence.VERSION}:
             from consumer import dispatch
             return dispatch(self, request)
         require(params.get('contractVersion') == '2.0.0', 'UNSUPPORTED_CONTRACT')
@@ -105,8 +107,8 @@ def handle(adapter, raw):
         return {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Invalid JSON'}}
     try:
         require(isinstance(request, dict) and request.get('jsonrpc') == '2.0')
-        if isinstance(request.get('params'), dict) and request['params'].get('contractVersion') == '2.1.0':
-            version = '2.1.0'
+        if isinstance(request.get('params'), dict) and request['params'].get('contractVersion') in {'2.1.0', full_evidence.VERSION}:
+            version = request['params']['contractVersion']
         request_id = request.get('id')
         require(isinstance(request_id, str) and bool(request_id) and len(request_id) <= 80
                 and all(c.isascii() and (c.isalnum() or c in '_-') for c in request_id))
@@ -116,7 +118,7 @@ def handle(adapter, raw):
         result = adapter.dispatch(request)
         require(time.monotonic() - started <= 10, 'TIMEOUT')
         response = {'jsonrpc': '2.0', 'id': request_id, 'result': result}
-        limit = MAX_MANIFEST + 4096 if request.get('method') == 'knowledge.snapshot' else MAX_RESPONSE
+        limit = MAX_MANIFEST + 4096 if request.get('method') == 'knowledge.snapshot' else full_evidence.MAX_RESPONSE if full_evidence.enabled(request.get('params', {})) else MAX_RESPONSE
         require(len(canonical(response)) <= limit, 'LIMIT_EXCEEDED')
         return response
     except KnowledgeError as exc:
