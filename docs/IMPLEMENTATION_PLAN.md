@@ -4484,3 +4484,47 @@ original case/oracle hashes. Spine and the existing manual-test app remain uncha
 with zero real discussions. This is a separately unestimated extension: overall
 Synqo65%, accepted UKG100%, P6 offline80%; enterprise and live comparative work stay
 deferred.
+
+### Complete native KG ranking — December5, 2026
+
+The previous full-evidence extension retained every exact excerpt in Spine MCP's
+returned set, but that wrapper still returned at most50 code hits, searched its
+normal200-per-leg pool and clipped associated documents. The local UI now defaults
+to All ranked results. Synqo invokes the existing pinned public HybridRetriever
+with snapshot-sized candidate/return pools, retains every ranked hit and all native
+MENTIONS references through structural owners, and pages only the display. Exact
+excerpts load on demand. A deterministic ZIP includes the complete ranking, native
+facts, manifest, original excerpt artifact and all registered sources.
+
+An explicit2.3.0/spine-hybrid-all-v1 profile prepares all available excerpts for
+collaboration and exact saved replay. Whole-context overflow fails visibly without
+selecting a hidden subset; browsing/download stay available. Model context capacity
+remains a separate limit. Prior2.0/2.1/2.2 contracts, the runtime pin and Spine itself
+are unchanged. No real model discussion or enterprise/live acceptance was run.
+
+Verification: an independently ranked300-function fixture matches every native ID
+and order across all pages, retains80 associated sections beyond prior caps, exports
+identical repeat ZIP bytes, replays the entire2.3 pack and refuses undersized limits.
+Cancellation, expiry, foreign Origin, protected-tenant routes and tampered inventory
+are covered. Mock collaborators receive complete context; saved reports reopen
+without providers. Unchanged U5 cases/oracle pass12/12. Installed pinned Python
+suites pass21/21 and33/33. The required npm run check passes with source/test typing,
+770 Node tests,33 guest Python tests and the normal knowledge suites (their explicit
+installed-runtime skips are covered by the separate installed runs).
+
+Browser QA on the registered Spine snapshot returns12050 code hits and1084 associated
+sections for “knowledge graph source code search”; rank12050 is reachable with its
+exact excerpt. Complete ZIP validates all1233 source hashes and both artifact hashes.
+Large whole-context preparation refuses without losing pages or sending a subset.
+The92 original Spine pages and producer Git status are unchanged. The separate manual
+app still has zero discussions and stays on the previous merged version until update.
+
+Review found and fixed a lazy-excerpt/prepare concurrency issue: knowledge controls
+now wait for an in-flight excerpt, use its cancellation signal and ignore stale UI
+responses. Complete-context publication also checks cancellation before retaining a
+handle. These checks do not change native ranking or source facts.
+
+This is an unestimated post-UKG extension. UKG's historical scoped gates remain100%;
+P0–P6 overall remains65%, P6 offline remains80%. P5 enterprise and P6 empirical E5
+remain deferred. Complete means the specified native method's entire finite ranking,
+not certified recall, extraction completeness or relevance of current HEAD.

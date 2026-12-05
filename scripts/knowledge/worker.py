@@ -40,7 +40,7 @@ class Adapter:
                 require(sha(raw_pack) == artifact['sha256'], 'SNAPSHOT_MISMATCH')
                 pack = parse(raw_pack)
                 require(len(raw_pack) <= (full_evidence.MAX_RESPONSE if full_evidence.enabled(pack) else MAX_RESPONSE), 'LIMIT_EXCEEDED')
-                if pack.get('contractVersion') in {'2.1.0', full_evidence.VERSION}:
+                if pack.get('contractVersion') in {'2.1.0', full_evidence.VERSION, full_evidence.ALL_VERSION}:
                     from consumer import validate_pack
                     validate_pack(snapshot, pack)
                 else:
@@ -63,7 +63,7 @@ class Adapter:
         require(isinstance(request, dict))
         params = request.get('params', {})
         require(isinstance(params, dict))
-        if params.get('contractVersion') in {'2.1.0', full_evidence.VERSION}:
+        if params.get('contractVersion') in {'2.1.0', full_evidence.VERSION, full_evidence.ALL_VERSION}:
             from consumer import dispatch
             return dispatch(self, request)
         require(params.get('contractVersion') == '2.0.0', 'UNSUPPORTED_CONTRACT')
@@ -107,7 +107,7 @@ def handle(adapter, raw):
         return {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Invalid JSON'}}
     try:
         require(isinstance(request, dict) and request.get('jsonrpc') == '2.0')
-        if isinstance(request.get('params'), dict) and request['params'].get('contractVersion') in {'2.1.0', full_evidence.VERSION}:
+        if isinstance(request.get('params'), dict) and request['params'].get('contractVersion') in {'2.1.0', full_evidence.VERSION, full_evidence.ALL_VERSION}:
             version = request['params']['contractVersion']
         request_id = request.get('id')
         require(isinstance(request_id, str) and bool(request_id) and len(request_id) <= 80

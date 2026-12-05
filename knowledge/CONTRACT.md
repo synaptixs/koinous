@@ -258,3 +258,30 @@ resource bounds refuses the whole request; no clipped success or provider call i
 permitted. Full context remains immutable through targeted/discussion prompts and
 source-independent saved replay/export. Provider context acceptance is separate
 from source integrity and is not certified without authorized live evidence.
+
+## Complete native-ranking consumer — December5, 2026
+
+The explicit2.3.0/spine-hybrid-all-v1 profile has its own closed schema and preserves
+all prior wire profiles. Its primary origin is spine.hybrid.all, invoking the pinned
+public native HybridRetriever with pool and returned limit equal to the snapshot's
+code-fact node count. Native ranking config and full ordered IDs are retained in a
+scope/query/content-hashed inventory. All associated native MENTIONS references,
+including structural owners, are projected without MCP wrapper caps. No inferred
+prose edges or replacement ranker are introduced. Semantic policy remains none.
+
+counts.total equals counts.nativeReturned, counts.truncated and limitReached are
+false, and coverage.rankingComplete is true for a successful complete ranking pack.
+This describes this method's finite ranking, not relevance recall or extraction
+completeness. Internal traversal and exhaustive-relevance coverage remain unknown.
+All exact available excerpts are retained; absent text is explicitly omitted.
+Insufficient requested limits/resource bounds fail the whole preparation, never a
+clipped success. Direct retrieval admits no MCP context calls; exact resolve/replay
+uses the original2.3 pack and unchanged source/snapshot validation.
+
+Local collection routes separate complete retrieval from paged rendering and model
+context. They accept registered IDs and query/purpose only, never executable, root,
+registry or output paths. Owned private inventory integrity and snapshot scope are
+checked before excerpt, pack and export commands. ZIPs contain all registered
+sources and pinned graph artifacts, not the current live checkout. Cancellation,
+timeout or malformed output never publishes a partial complete collection. Host,
+Origin, no-model/no-network guards and protected-tenant refusal are unchanged.

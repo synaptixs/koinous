@@ -14,13 +14,13 @@ export async function configuredKnowledge(env:NodeJS.ProcessEnv,signal?:AbortSig
  const raw=await readFile(requestFile,{encoding:'utf8',signal});
  if(Buffer.byteLength(raw)>128*1024)throw Error('Knowledge request exceeds limit');
  const params=JSON.parse(raw);
- if(!params||!((params.contractVersion==='2.1.0'&&params.profile==='spine-hybrid-v1')||(params.contractVersion==='2.2.0'&&params.profile==='spine-hybrid-full-v1')))throw Error('Explicit supported knowledge contract/profile required');
+ if(!params||!((params.contractVersion==='2.1.0'&&params.profile==='spine-hybrid-v1')||(params.contractVersion==='2.2.0'&&params.profile==='spine-hybrid-full-v1')||(params.contractVersion==='2.3.0'&&params.profile==='spine-hybrid-all-v1')))throw Error('Explicit supported knowledge contract/profile required');
  const [result]=await knowledgeWorker(env,[{id:'collaboration',method:'knowledge.retrieve',params}],signal);
  return checkedKnowledge(result,params);
 }
 export type KnowledgeRequest={id:string;method:'knowledge.describe'|'knowledge.snapshot'|'knowledge.retrieve';params:Record<string,unknown>};
 export class FullKnowledgeLimitError extends Error {constructor(){super('Full knowledge evidence exceeded a process resource limit. Nothing was clipped or sent to a provider. Use a more focused query.');}}
-const responseLimit=(r:KnowledgeRequest)=>r.method==='knowledge.snapshot'?2*1024*1024+4096:r.params.contractVersion==='2.2.0'&&r.params.profile==='spine-hybrid-full-v1'?16*1024*1024:256*1024;
+const responseLimit=(r:KnowledgeRequest)=>r.method==='knowledge.snapshot'?2*1024*1024+4096:((r.params.contractVersion==='2.2.0'&&r.params.profile==='spine-hybrid-full-v1')||(r.params.contractVersion==='2.3.0'&&r.params.profile==='spine-hybrid-all-v1'))?16*1024*1024:256*1024;
 export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRequest[],signal?:AbortSignal):Promise<any[]> {
  const python=env.SYNQO_KNOWLEDGE_PYTHON,registry=env.SYNQO_KNOWLEDGE_REGISTRY;
  if(!python||!registry||![python,registry].every(isAbsolute)||requests.length<1||requests.length>9)throw Error('Knowledge runtime requires absolute operator configuration');
@@ -49,7 +49,7 @@ export async function knowledgeWorker(env:NodeJS.ProcessEnv,requests:KnowledgeRe
  return rows.map((line,i)=>{
   if(Buffer.byteLength(line)>responseLimit(requests[i]))throw Error('Knowledge response exceeds limit');
   const reply=JSON.parse(line);
-  if(reply.id===requests[i].id&&reply.jsonrpc==='2.0'&&reply.error?.data?.code==='LIMIT_EXCEEDED'&&requests[i].params.contractVersion==='2.2.0'&&requests[i].params.profile==='spine-hybrid-full-v1')throw new FullKnowledgeLimitError();
+  if(reply.id===requests[i].id&&reply.jsonrpc==='2.0'&&reply.error?.data?.code==='LIMIT_EXCEEDED'&&((requests[i].params.contractVersion==='2.2.0'&&requests[i].params.profile==='spine-hybrid-full-v1')||(requests[i].params.contractVersion==='2.3.0'&&requests[i].params.profile==='spine-hybrid-all-v1')))throw new FullKnowledgeLimitError();
   if(reply.id!==requests[i].id||reply.jsonrpc!=='2.0'||reply.error||!reply.result)throw Error('Knowledge worker refused request');
   return reply.result;
  });
