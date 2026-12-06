@@ -4,16 +4,17 @@ import type {Evidence,Session} from './core.ts';
 
 export type KnowledgeIdentity={snapshotId:string;packSha256:string};
 export type KnowledgeItem={evidenceId:string;nativeEntityId:string;sourceId:string;entityKind:'code'|'document';locator:{kind:'lines'|'section';startLine:number;endLine:number;anchor:string};text:string;textSha256:string;sourceContentSha256:string};
-export type KnowledgePack=KnowledgeIdentity&{contractVersion:'2.1.0'|'2.2.0';profile:'spine-hybrid-v1'|'spine-hybrid-full-v1';projectId:string;manifestSha256:string;scopeHash:string;sourceContractVersion:'2.0.0';backend:{distribution:string;version:string;knowledgeFingerprint:string};selectedSourceIds:string[];query:string;purpose:string;semantic:'none';legsUsed:string[];items:KnowledgeItem[];origin:Array<{evidenceId:string;tool:string;role:string;relatedToNativeEntityId:string|null}>;omitted:Array<{nativeEntityId:string;reason:string}>;counts:{returned:number;nativeReturned:number;total:null;truncated:null;limitReached:boolean;packLimited:boolean;internalVisited:null;nativeDocuments?:{returned:number;total:number|null;truncated:boolean|null}};coverage:{independentDocuments:false;internalTraversalBounded:false;retrievalExhaustive:null;selectedSourcesVerified:true};limits:{topK:number;deadlineMs:number;maxPromptChars:number;maxItems:number};contextTools:string[];eligibleAsContext:boolean;relationships:Array<{from:string;to:string;kind:string;sourceId:string;line:number;endLine:number|null}>;relationshipCounts:{totalLocated:number;unresolved:number;truncated:boolean}};
+export type KnowledgePack=KnowledgeIdentity&{contractVersion:'2.1.0'|'2.2.0'|'2.3.0';profile:'spine-hybrid-v1'|'spine-hybrid-full-v1'|'spine-hybrid-all-v1';projectId:string;manifestSha256:string;scopeHash:string;sourceContractVersion:'2.0.0';backend:{distribution:string;version:string;knowledgeFingerprint:string};selectedSourceIds:string[];query:string;purpose:string;semantic:'none';legsUsed:string[];items:KnowledgeItem[];origin:Array<{evidenceId:string;tool:string;role:string;relatedToNativeEntityId:string|null}>;omitted:Array<{nativeEntityId:string;reason:string}>;counts:{returned:number;nativeReturned:number;total:null|number;truncated:null|boolean;limitReached:boolean;packLimited:boolean;internalVisited:null;nativeDocuments?:{returned:number;total:number|null;truncated:boolean|null}};coverage:{independentDocuments:false;internalTraversalBounded:false;retrievalExhaustive:null;selectedSourcesVerified:true;rankingComplete?:true};limits:{topK:number;deadlineMs:number;maxPromptChars:number;maxItems:number};contextTools:string[];eligibleAsContext:boolean;relationships:Array<{from:string;to:string;kind:string;sourceId:string;line:number;endLine:number|null}>;relationshipCounts:{totalLocated:number;unresolved:number;truncated:boolean}};
 type Spec={ [key:string]:any };
-let contract:{defs:Record<string,Spec>;fullDefs:Record<string,Spec>;backends:KnowledgePack['backend'][]}|undefined;
+let contract:{defs:Record<string,Spec>;fullDefs:Record<string,Spec>;allDefs:Record<string,Spec>;backends:KnowledgePack['backend'][]}|undefined;
 function knowledgeContract(){
  if(!contract){
   const common=JSON.parse(readFileSync(new URL('../knowledge/knowledge-contract.schema.json',import.meta.url),'utf8'));
   const consumer=JSON.parse(readFileSync(new URL('../knowledge/consumer-contract.schema.json',import.meta.url),'utf8'));
   const full=JSON.parse(readFileSync(new URL('../knowledge/full-consumer-contract.schema.json',import.meta.url),'utf8'));
+  const all=JSON.parse(readFileSync(new URL('../knowledge/all-consumer-contract.schema.json',import.meta.url),'utf8'));
   const pin=JSON.parse(readFileSync(new URL('../knowledge/runtime-pin.json',import.meta.url),'utf8'));
-  contract={defs:{...common.$defs,...consumer.$defs},fullDefs:{...common.$defs,...full.$defs},backends:[pin.backend,...(pin.compatibleSavedBackends??[])]};
+  contract={defs:{...common.$defs,...consumer.$defs},fullDefs:{...common.$defs,...full.$defs},allDefs:{...common.$defs,...all.$defs},backends:[pin.backend,...(pin.compatibleSavedBackends??[])]};
  }
  return contract;
 }
@@ -51,11 +52,13 @@ export function knowledgeProjection(pack:KnowledgePack){
  return {snapshotId,packSha256,profile,items,origin,coverage,counts,scopeHash,contextTools,relationships,relationshipCounts};
 }
 export function validateKnowledgePack(value:unknown):KnowledgePack {
- const full=(value as any)?.contractVersion==='2.2.0'&&(value as any)?.profile==='spine-hybrid-full-v1',defs=full?knowledgeContract().fullDefs:knowledgeContract().defs;
+ const all=(value as any)?.contractVersion==='2.3.0'&&(value as any)?.profile==='spine-hybrid-all-v1';
+ const full=all||((value as any)?.contractVersion==='2.2.0'&&(value as any)?.profile==='spine-hybrid-full-v1'),defs=all?knowledgeContract().allDefs:full?knowledgeContract().fullDefs:knowledgeContract().defs;
  need(Buffer.byteLength(JSON.stringify(value))<=(full?16*1024*1024:256*1024));validate(value,defs.ConsumerPack,defs);
  const pack=value as KnowledgePack,{packSha256,...unsigned}=pack;
  need(sha256(canonicalJSON(unsigned))===packSha256&&knowledgeContract().backends.some(backend=>canonicalJSON(pack.backend)===canonicalJSON(backend)));
  need(!full||!pack.omitted.some(x=>x.reason==='pack-budget'));
+ if(all)need(pack.counts.total===pack.counts.nativeReturned&&pack.counts.truncated===false&&pack.counts.limitReached===false);
  if(full){const docs=pack.counts.nativeDocuments!;need(docs.total===null||docs.total>=docs.returned);need(docs.truncated===(docs.total===null?null:docs.total>docs.returned));}
  need(pack.counts.returned===pack.items.length&&pack.items.length<=pack.limits.maxItems&&pack.counts.nativeReturned<=pack.limits.topK);
  need(pack.eligibleAsContext===(pack.items.length>0)&&pack.counts.packLimited===pack.omitted.some(x=>x.reason==='pack-budget'));
@@ -81,5 +84,5 @@ export function pinEvidence(s:Session,value:Evidence):void {
 }
 export function knowledgePrompt(evidence:Evidence):string {
  need(evidence.knowledge);const prompt=canonicalJSON({...knowledgeProjection(evidence.knowledge!),omitted:evidence.knowledge!.omitted});
- need(prompt.length<=Math.min(evidence.knowledge!.profile==='spine-hybrid-full-v1'?8*1024*1024:18000,evidence.knowledge!.limits.maxPromptChars));return prompt;
+ need(prompt.length<=Math.min(evidence.knowledge!.profile!=='spine-hybrid-v1'?8*1024*1024:18000,evidence.knowledge!.limits.maxPromptChars));return prompt;
 }

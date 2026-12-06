@@ -1,7 +1,7 @@
 # Local Unified Knowledge Graph adapter
 
 The local worker supports immutable snapshots under frozen **Knowledge Contract2.0.0**
-and an explicit **2.1.0 / spine-hybrid-v1** consumer plus **2.2.0 / spine-hybrid-full-v1** full evidence, using **synaptixs-spine==3.76.0**. It is an optional local CLI,
+and an explicit **2.1.0 / spine-hybrid-v1** consumer plus **2.2.0 / spine-hybrid-full-v1** full evidence, plus **2.3.0 / spine-hybrid-all-v1** complete native ranking, using **synaptixs-spine==3.76.0**. It is an optional local CLI,
 available through optional local web setup as well as CLI configuration; it preserves the existing published-PKG v1 path.
 No model, provider login, semantic embedding, research or install runs automatically.
 
@@ -642,3 +642,49 @@ For the registered Spine snapshot, the same4-symbol query now retains23 excerpts
 (50 code and31 of31 associated documents), with no Synqo omissions. The backend
 result-limit flag remains visible; no search-quality or exhaustive-coverage claim
 follows from these functional checks.
+
+## Complete native ranking and full KG download
+
+**All ranked results** is now the default local UI search mode. It uses the public
+pinned Spine `HybridRetriever` with `HybridConfig(pool=codeGraphNodeCount)` and
+`search(limit=codeGraphNodeCount)`. Spine still owns token matching, graph scoring,
+fusion and ordering. This removes both the MCP wrapper's50-result return limit and
+the default200-candidate per-leg pool. No Spine changes or semantic models are used.
+All canonical MENTIONS references for every hit and its structural CONTAINS owners
+are included, without the wrapper's top10-symbol /25-reference /50-document caps.
+
+The complete query inventory is retained privately;50 rows is only a display page.
+Previous/next and **Go to rank** reach every retained result. Exact excerpts load on
+demand from the immutable snapshot, including formerly oversized excerpts. The
+**Download complete KG and ranking** ZIP includes the entire ranking, canonical
+manifest, original native facts and excerpt artifact, and every registered source
+byte. It is independent of the originating service and needs no network to inspect.
+Its source hashes and identities remain verifiable. It contains private source data.
+
+This is the complete result of a specified native ranking method over the registered
+snapshot, not proof of exhaustive relevance, complete extraction or current HEAD.
+The inventory records the query, scope, snapshot, pool, seeds, iterations, recipe,
+restart, RRF constant and name weight. Independent prose-only search is unsupported.
+Nodes that were never extracted and facts absent from imported prose cannot appear.
+
+**Prepare all results for discussion** separately constructs an immutable2.3 pack
+containing every available exact excerpt. It makes no model calls. Missing exact
+text remains explicitly recorded. Whole-context resource overflow rejects the entire
+preparation and leaves paged inspection/download available; no hidden subset is
+selected. A provider may also refuse a large context. Start is a separate action and
+consumes the prepared five-minute single-use handle without a new search.
+
+The closed [2.3 schema](all-consumer-contract.schema.json) adds known complete native
+ranking counts and `coverage.rankingComplete=true`. Its origin tool is
+`spine.hybrid.all`; no MCP context tools are claimed. Direct stdio retrieval uses
+explicit2.3/profile requests with the entire source set and `context:[]`; `topK`
+and `maxItems` must hold the entire result or retrieval fails. Saved2.3 packs resolve
+exactly without searching. Frozen2.0/2.1/2.2 behavior remains available explicitly.
+
+Private collections are limited to four per app instance, expire after one hour of
+inactivity and are removed on discard/shutdown. Ranking metadata has a128MiB bound,
+ZIP512MiB, command output16MiB and whole prompt8Mi UTF-16 units. Operations have a
+120-second process timeout; pack validation has its separate10-second deadline.
+Resource overflow refuses completion rather than advertising a partial collection.
+These are workstation resource bounds, not50/200-result caps. Local Host/Origin and
+protected-tenant refusal apply to search, paging, excerpt, prepare and ZIP routes.

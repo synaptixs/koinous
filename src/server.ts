@@ -1,5 +1,6 @@
 import {KnowledgeManagementError} from './knowledge-registry.ts';
 import {FullKnowledgeLimitError} from './knowledge-client.ts';
+import {CollectionError} from './knowledge-collections.ts';
 import {KnowledgeSetup} from './knowledge-setup.ts';
 import {savedKnowledge,standaloneReport,boundedExport} from './knowledge-export.ts';
 import {researchAvailability} from './research.ts';
@@ -17,7 +18,7 @@ import {historyQuery,historyPage} from './saved-history.ts';
 import {SavedSessions,sessionSummary,TERMINAL} from './saved-sessions.ts';
 import {modelDefaults, resolveSelection, defaultParticipants} from './selection.ts';
 import type {Selection} from './selection.ts';
-import {readFileSync} from 'node:fs';
+import {readFileSync,createReadStream,openSync,constants} from 'node:fs';
 import {resolve} from 'node:path';
 import {Engine} from './engine.ts';
 import {createAdapters} from './adapters.ts';
@@ -67,8 +68,17 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
         const management=url.pathname.match(/^\/api\/knowledge\/(inspect|register|build)$/);
         if(req.method==='POST'&&management)return json(res,200,await knowledge.manage(management[1] as 'inspect'|'register'|'build',await body(req,knowledgeBodyLimit),abort.signal));
         if(req.method==='POST'&&url.pathname==='/api/knowledge/preview')return json(res,200,await knowledge.preview(await body(req,knowledgeBodyLimit),abort.signal));
+        if(req.method==='POST'&&url.pathname==='/api/knowledge/collections')return json(res,200,await knowledge.searchAll(await body(req,knowledgeBodyLimit),abort.signal));
+        const collection=url.pathname.match(/^\/api\/knowledge\/collections\/([a-f0-9-]{36})(?:\/(item|prepare|export))?$/);
+        if(collection){
+          const [,handle,action]=collection;
+          if(req.method==='GET'&&!action)return json(res,200,knowledge.collectionPage(handle,Number(url.searchParams.get('offset')??0),Number(url.searchParams.get('size')??50)));
+          if(req.method==='POST'&&action==='item'){const value=await body(req);if(value?.version!==1||Object.keys(value).sort().join(',')!=='nativeEntityId,version')throw new CollectionError('Invalid complete-search item request.');return json(res,200,await knowledge.collectionItem(handle,value.nativeEntityId,abort.signal));}
+          if(req.method==='POST'&&action==='prepare'){const value=await body(req);if(value?.version!==1||Object.keys(value).join(',')!=='version')throw new CollectionError('Invalid complete-context request.');return json(res,200,await knowledge.collectionPreview(handle,abort.signal));}
+          if(req.method==='GET'&&action==='export'){const archive=await knowledge.collectionArchive(handle,abort.signal);res.writeHead(200,{'Content-Type':'application/zip','Content-Length':archive.bytes,'Content-Disposition':'attachment; filename="complete-knowledge.zip"','Cache-Control':'no-store'});const stream=createReadStream(archive.file,{fd:openSync(archive.file,constants.O_RDONLY|constants.O_NOFOLLOW),autoClose:true});stream.on('error',()=>res.destroy());res.once('close',()=>stream.destroy());stream.pipe(res);return;}
+        }
         if(req.method==='POST'&&url.pathname==='/api/knowledge/discard'){const d=await body(req);knowledge.discard(d.handle);return json(res,200,{ok:true});}
-      }catch(error){if(error instanceof KnowledgeManagementError||error instanceof FullKnowledgeLimitError)return json(res,400,{error:error.message});return json(res,400,{error:'Knowledge unavailable. Check the operator’s registered snapshot and pinned runtime, then preview again, or turn Knowledge off.'});}
+      }catch(error){if(error instanceof KnowledgeManagementError||error instanceof FullKnowledgeLimitError||error instanceof CollectionError)return json(res,400,{error:error.message});return json(res,400,{error:'Knowledge unavailable. Check the operator’s registered snapshot and pinned runtime, then preview again, or turn Knowledge off.'});}
       return json(res,404,{error:'Not found'});
     }
     if(req.method==='GET'&&url.pathname==='/api/models'){
@@ -127,13 +137,13 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
     if(req.method==='GET'&&!action)return json(res,200,{id:s.id,status:s.status,readOnly:!activeSession||TERMINAL.has(s.status),maxRounds:s.maxRounds,prompt:s.prompt,context:s.context,grounding:s.grounding,research:s.research,outcome:s.outcome??null,workflowMode:s.workflowMode??'discussion',targeted:s.targeted??null,targetedConfig:s.targetedConfig,tokenAccounting:tokenAccounting(s.events),workflow:s.workflowMode==='targeted'?null:workflowAssessment(s),participants:s.participants,selection:s.selection,maxCalls:s.budget?.policy.maxCalls??(s.participants?s.participants.length*s.maxRounds:null),calls:s.calls,budget:s.budget??null,spendKnownUSD:s.spendKnownUSD,spendIncomplete:s.spendIncomplete,evidence:s.evidence?{id:s.evidence.snapshotId,hash:s.evidence.hash}:null,entries:s.entries.map(entry=>({...entry,validation:s.workflowMode==='targeted'?undefined:responseValidation(entry)})),knowledgeView:savedKnowledge(s),failures:s.events.filter(e=>['agent.error','budget.denied','discussion.stopped','session.error'].includes(e.type)),usage:usageSummary(s.events)});
     if(req.method==='GET'&&action==='report'){
       if(url.searchParams.get('format')==='json'){
-        const data=boundedExport(JSON.stringify({id:s.id,status:s.status,prompt:s.prompt,context:s.context,workflowMode:s.workflowMode??'discussion',research:s.research,targetedConfig:s.targetedConfig,targeted:s.targeted,selection:s.selection,evidence:s.evidence,durationMs:s.events.at(-1)?.durationMs??null,calls:s.calls,budget:s.budget,tokenAccounting:tokenAccounting(s.events),entries:s.entries,knowledgeView:savedKnowledge(s),failures:s.events.filter(e=>['agent.error','discussion.stopped','session.error'].includes(e.type))},null,2),s.evidence?.knowledge?.profile==='spine-hybrid-full-v1');
+        const data=boundedExport(JSON.stringify({id:s.id,status:s.status,prompt:s.prompt,context:s.context,workflowMode:s.workflowMode??'discussion',research:s.research,targetedConfig:s.targetedConfig,targeted:s.targeted,selection:s.selection,evidence:s.evidence,durationMs:s.events.at(-1)?.durationMs??null,calls:s.calls,budget:s.budget,tokenAccounting:tokenAccounting(s.events),entries:s.entries,knowledgeView:savedKnowledge(s),failures:s.events.filter(e=>['agent.error','discussion.stopped','session.error'].includes(e.type))},null,2),!!s.evidence?.knowledge&&s.evidence.knowledge.profile!=='spine-hybrid-v1');
         res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Disposition':`attachment; filename="review-${s.id}.json"`,'Cache-Control':'no-store'});return res.end(data);
       }
       const original=url.searchParams.get('format')==='original';
       const report=!TERMINAL.has(s.status)?'# Discussion still in progress\n':original?s.report:makeReport(s,{preserveRecordedOutcome:true})+(!activeSession&&s.report?'\n## Original saved report\n\nPreserved verbatim for historical evidence and audit details; the readable sections above are a presentation of recorded data.\n\n'+originalMarkdown(s.report)+'\n':'');
       if(url.searchParams.get('format')==='html'){const htmlReport=standaloneReport(s,report||'# Original report unavailable');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Disposition':`attachment; filename="discussion-${s.id}.html"`,'Cache-Control':'no-store'});return res.end(htmlReport);}
-      boundedExport(report||'',s.evidence?.knowledge?.profile==='spine-hybrid-full-v1');
+      boundedExport(report||'',!!s.evidence?.knowledge&&s.evidence.knowledge.profile!=='spine-hybrid-v1');
       res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8','Content-Disposition':`attachment; filename="discussion-${s.id}${original?'-original':''}.md"`,'Cache-Control':'no-store'});
       return res.end(report||'# Original report unavailable\n');
     }

@@ -250,3 +250,22 @@ projection at8Mi UTF-16 units. Full exports allow128MiB; saved event/report read
 allow128MiB/64MiB. Legacy export and retrieval bounds remain. Do not interpret a
 zero-omission full pack as exhaustive backend coverage; inspect native result and
 document-limit indicators. No live model context acceptance is claimed here.
+
+## Complete KG ranking
+
+All ranked results is the default knowledge search.50 is its page size, not its
+retrieval cap. Spine's public native hybrid API ranks with snapshot-sized pools;
+Synqo retains every returned hit and associated document reference. Jump to rank
+and lazy exact excerpts permit large inventories without rendering whole source
+text at once. Download complete KG and ranking produces a deterministic private ZIP
+with every registered source, manifest, native facts, excerpt artifact and ranking.
+It describes the registered commit; stale imported Spine generations stay stale.
+
+Prepare all results for discussion is separate and inference-free. A full context
+that exceeds resource limits is refused without selecting a smaller set; inspection
+and ZIP remain available. Provider acceptance needs separate authorized validation.
+Collections expire after one idle hour, max four retained, and disappear on app
+shutdown. Active handles are not durable saved discussions. Existing2.3 saved packs
+and completed sessions remain independently replayable/exportable. See the owning
+[complete ranking guide](knowledge/README.md#complete-native-ranking-and-full-kg-download)
+for precise limits and provenance. Do not publish source ZIPs without reviewing them.

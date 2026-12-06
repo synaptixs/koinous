@@ -17,10 +17,22 @@ MAX_CHARS = 8 * 1024 * 1024
 MAX_RESPONSE = 16 * 1024 * 1024
 SPEC = json.loads((Path(__file__).resolve().parents[2] / 'knowledge/full-consumer-contract.schema.json').read_text())
 FULL_SCHEMA = {'$defs': {**SCHEMA['$defs'], **SPEC['$defs']}}
+ALL_VERSION = '2.3.0'
+ALL_PROFILE = 'spine-hybrid-all-v1'
+ALL_SPEC = json.loads((Path(__file__).resolve().parents[2] / 'knowledge/all-consumer-contract.schema.json').read_text())
+ALL_SCHEMA = {'$defs': {**SCHEMA['$defs'], **ALL_SPEC['$defs']}}
 
 
 def enabled(value):
-    return value.get('contractVersion') == VERSION and value.get('profile') == PROFILE
+    return (value.get('contractVersion'), value.get('profile')) in {(VERSION, PROFILE), (ALL_VERSION, ALL_PROFILE)}
+
+
+def all_results(value):
+    return value.get('contractVersion') == ALL_VERSION and value.get('profile') == ALL_PROFILE
+
+
+def schema(value):
+    return ALL_SCHEMA if all_results(value) else FULL_SCHEMA
 
 
 def exact_item(snapshot, native_id):
