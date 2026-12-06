@@ -176,6 +176,23 @@ deferred.
 
 ## Optional local knowledge previews
 
+`npm run demo:live` reads the four `SYNQO_KNOWLEDGE_*` path settings in `.env.example`
+from the project's ignored `.env`. Only the app-server child receives them;
+installation and account-status children do not. Explicit environment values take
+precedence, including empty values. Other `.env` keys are ignored by this launcher;
+it never imports that file into process.env or enables inference from it. The file
+must be regular, non-symlinked and at most64KiB. A missing file is allowed; other
+read failures stop startup explicitly. Standard `start:real`, mock and protected
+server startup semantics are unchanged.
+
+Keep local runtime, registry and snapshot directories in persistent private storage
+outside temporary folders and the checkout. To move an existing registry, copy each
+immutable bundle exactly, verify hashes/IDs with the pinned worker, change only its
+registry directory reference, then save the new absolute paths in `.env`. Preserve
+original bundles for rollback. No rebuild, producer mutation, automatic registration
+or model discussion is part of this operation. A normal launcher restart reads the
+same persisted registry, including registrations added through the UI.
+
 The trusted-workstation UI uses only operator-registered snapshots with the existing
 absolute `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` configuration.
 The interpreter must satisfy the frozen3.76.0 version and twelve-module fingerprint; a

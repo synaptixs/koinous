@@ -51,6 +51,23 @@ Install Node.js 22.16 or newer with npm, extract the bundle, then run in its fol
 npm run demo:live
 ```
 
+For registered KGs, set `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` once
+in the project's ignored `.env`, using absolute persistent paths. Optional
+`SYNQO_KNOWLEDGE_SNAPSHOT_DIR` chooses durable storage for new builds;
+`SYNQO_KNOWLEDGE_REQUEST_FILE` retains explicit direct-configured retrieval. The
+launcher reads only these four path settings from `.env`, for its app server only.
+Explicit environment values override saved settings (including an empty value).
+It does not load model keys, routing, inference flags or PORT from `.env`, and does
+not pass KG paths to installation/account-check children. The ordinary inherited
+PORT setting still works. Missing `.env` keeps KG setup optional; unreadable,
+symlinked or oversized files fail explicitly. See `.env.example` for placeholders.
+
+Keep the runtime, registry and immutable snapshot bundles outside temporary
+directories and the source checkout. Existing snapshot IDs and exact bytes can be
+preserved when moving storage; update the registry's directory paths accordingly.
+Starting the server never registers, builds, searches or sends a model prompt by
+itself. Choose Knowledge → Load registered snapshots → All ranked results to search.
+
 This command installs pinned dependencies using `npm ci` (internet required;
 replaces node_modules on each launch), then independently checks existing
 personal/enterprise ChatGPT/Claude account logins. Unavailable providers are printed

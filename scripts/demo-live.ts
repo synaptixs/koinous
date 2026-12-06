@@ -1,12 +1,27 @@
 import {spawn} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import {openSync,readFileSync,fstatSync,closeSync,constants} from 'node:fs';
+import {parseEnv} from 'node:util';
 import type {AuthResult} from '../src/subscription-setup.ts';
 import {subscriptionEnvironment} from '../src/provider-config.ts';
 
 export type DemoCommand={file:string;args:string[];capture:boolean;timeoutMs:number;purpose?:'server'};
 export type DemoRunner=(command:DemoCommand,signal:AbortSignal)=>Promise<AuthResult>;
 const root=fileURLToPath(new URL('../',import.meta.url));
+const knowledgeSettings=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR'] as const;
+// Only local knowledge paths are admitted from .env, only to the app server.
+// Never load it into process.env or pass credentials/live flags to setup children.
+export function localKnowledgeEnvironment(directory:string,source:NodeJS.ProcessEnv=process.env):Record<string,string>{
+ let saved:NodeJS.ProcessEnv={},fd:number|undefined;
+ try{
+  fd=openSync(resolve(directory,'.env'),constants.O_RDONLY|constants.O_NOFOLLOW);
+  const stat=fstatSync(fd);if(!stat.isFile()||stat.size>65536)throw Error('Invalid local configuration');
+  saved=parseEnv(readFileSync(fd,'utf8'));
+ }catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw Error('Cannot read local knowledge configuration from .env. Use a regular file up to64KiB.');}
+ finally{if(fd!==undefined)closeSync(fd);}
+ return Object.fromEntries(knowledgeSettings.flatMap(name=>{const value=source[name]??saved[name];return value===undefined?[]:[[name,value]];}));
+}
 // Shell-free argv supports spaces and Windows npm paths. Never forward ambient API keys.
 export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<AuthResult>{
  signal.throwIfAborted();
@@ -15,7 +30,7 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   // Search credentials belong only to the app server, never install/auth children.
   if(command.purpose==='server'&&process.env.BRAVE_SEARCH_API_KEY)Object.assign(env,{BRAVE_SEARCH_API_KEY:process.env.BRAVE_SEARCH_API_KEY});
   // Knowledge configuration belongs only to the app server, never install/auth children.
-  if(command.purpose==='server')for(const name of ['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE'])if(process.env[name]!==undefined)Object.assign(env,{[name]:process.env[name]});
+  if(command.purpose==='server')Object.assign(env,localKnowledgeEnvironment(root));
   // PORT is an optional launcher setting.
   if(process.env.PORT)Object.assign(env,{PORT:process.env.PORT});
   const child=spawn(command.file,command.args,{cwd:root,env,shell:false,stdio:command.capture?['ignore','pipe','pipe']:'inherit'});
@@ -33,7 +48,7 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
 }
 export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:AbortSignal;log?:(s:string)=>void;npmPath?:string;nodeVersion?:string}={}){
  const log=options.log??console.log,run=options.run??runDemoCommand,signal=options.signal??new AbortController().signal;
- if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies, checks personal/enterprise provider logins, skips unavailable providers, then starts the live UI. No automatic browser login or model calls until Start discussion. Sign in explicitly with npm run setup -- login codex or npm run setup -- login claude. Ctrl+C stops. Use -- --openai-only for two OpenAI models with one ChatGPT/Codex login (no Claude check). Requires Node 22.16+ and internet.');return;}
+ if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies, checks personal/enterprise provider logins, skips unavailable providers, then starts the live UI. Reads local SYNQO_KNOWLEDGE_* paths from .env for the server only; explicit environment values take precedence. No automatic browser login or model calls until Start discussion. Sign in explicitly with npm run setup -- login codex or npm run setup -- login claude. Ctrl+C stops. Use -- --openai-only for two OpenAI models with one ChatGPT/Codex login (no Claude check). Requires Node 22.16+ and internet.');return;}
  const openaiOnly=args.length===1&&args[0]==='--openai-only';
  if(args.length&&!openaiOnly)throw Error('Use npm run demo:live, -- --openai-only, or -- --help.');
  const [major,minor]=(options.nodeVersion??process.versions.node).split('.').map(Number);
