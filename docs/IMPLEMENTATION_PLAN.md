@@ -4528,3 +4528,27 @@ This is an unestimated post-UKG extension. UKG's historical scoped gates remain1
 P0–P6 overall remains65%, P6 offline remains80%. P5 enterprise and P6 empirical E5
 remain deferred. Complete means the specified native method's entire finite ranking,
 not certified recall, extraction completeness or relevance of current HEAD.
+
+### Persistent KG setup for demo:live — December6, 2026
+
+The normal `npm run demo:live` launcher now reads only the four documented local
+SYNQO_KNOWLEDGE_* path settings from the ignored project .env for the app-server
+child. Explicit environment values take precedence. Installation/account-check
+children receive no KG settings; credentials, routing, inference flags and PORT
+from .env are not loaded. Other launchers keep their existing configuration rules.
+The local registry, immutable bundles and pinned runtime can live in durable storage
+outside the checkout, preserving snapshot identities without a temporary harness.
+
+Required npm run check passes: source/test typing,771 Node tests,33 guest Python,
+and normal knowledge suites21/33 (their explicit installed-runtime skips remain;
+installed-runtime Node tests use the durable pinned environment). Focused launcher
+checks cover persistence/precedence, no process.env mutation, setup-child isolation,
+file refusal and offline CLI entrypoints. Real normal npm startup and browser KG
+search verify all3 registered snapshots,12050 code hits/1084 associated sections and
+navigation to rank12050. Existing historical sessions remain; no new model discussion
+was started. Spine pages, Git status, snapshot identities and runtime pin are unchanged.
+The superseded temporary manual harness is stopped. Persistent local paths/data are
+private and ignored/untracked; no machine-specific configuration is committed.
+
+This is an unestimated usability extension after accepted UKG. Overall Synqo remains
+65%, P6 offline80%; P5 enterprise and P6 empirical/live acceptance remain deferred.

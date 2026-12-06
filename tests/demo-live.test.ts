@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {demoLive,runDemoCommand} from '../scripts/demo-live.ts';
+import {demoLive,runDemoCommand,localKnowledgeEnvironment} from '../scripts/demo-live.ts';
+import {mkdtempSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import type {DemoCommand,DemoRunner} from '../scripts/demo-live.ts';
 const ok={code:0,stdout:'',stderr:''};
 const isStatus=(c:DemoCommand)=>c.args.includes('status');
@@ -50,12 +53,24 @@ test('web-search key is forwarded only to the server purpose, never install/auth
 });
 
 test('knowledge paths reach only the app server, never setup children',async()=>{
- const names=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE'],old={...process.env};
+ const names=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR'],old={...process.env};
  names.forEach((name,i)=>{process.env[name]='/synthetic/path with spaces/'+i;});
  try{for(const purpose of [undefined,'server'] as const){
   const result=await runDemoCommand({file:process.execPath,args:['-e',`console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]]))))`],capture:true,timeoutMs:3000,...(purpose?{purpose}:{})},new AbortController().signal);
   assert.deepEqual(JSON.parse(result.stdout),purpose?Object.fromEntries(names.map((name,i)=>[name,'/synthetic/path with spaces/'+i])):{});
  }}finally{for(const name of names){if(old[name]===undefined)delete process.env[name];else process.env[name]=old[name];}}
+});
+
+test('local knowledge settings persist across launches with environment precedence and no credential or live-flag loading',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'synqo-local-env-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ assert.deepEqual(localKnowledgeEnvironment(dir,{}),{});
+ const content='SYNQO_KNOWLEDGE_PYTHON="/local/runtime with spaces/python"\nSYNQO_KNOWLEDGE_REGISTRY="/local/registry.json"\nSYNQO_KNOWLEDGE_SNAPSHOT_DIR="/local/bundles"\nOPENAI_API_KEY=secret-canary\nNODE_OPTIONS=--bad-option\nKOINOUS_ENABLE_INFERENCE=1\nPORT=5555\n';
+ writeFileSync(join(dir,'.env'),content);
+ const before={...process.env},expected={SYNQO_KNOWLEDGE_PYTHON:'/local/runtime with spaces/python',SYNQO_KNOWLEDGE_REGISTRY:'/local/registry.json',SYNQO_KNOWLEDGE_SNAPSHOT_DIR:'/local/bundles'};
+ assert.deepEqual(localKnowledgeEnvironment(dir,{}),expected);assert.deepEqual(localKnowledgeEnvironment(dir,{}),expected);
+ assert.deepEqual(localKnowledgeEnvironment(dir,{SYNQO_KNOWLEDGE_REGISTRY:'/override/registry',SYNQO_KNOWLEDGE_PYTHON:''}),{...expected,SYNQO_KNOWLEDGE_REGISTRY:'/override/registry',SYNQO_KNOWLEDGE_PYTHON:''});assert.deepEqual({...process.env},before);
+ writeFileSync(join(dir,'.env'),'x'.repeat(65537));assert.throws(()=>localKnowledgeEnvironment(dir,{}),/Cannot read local knowledge configuration/);
+ rmSync(join(dir,'.env'));writeFileSync(join(dir,'other'),content);symlinkSync(join(dir,'other'),join(dir,'.env'));assert.throws(()=>localKnowledgeEnvironment(dir,{}),/Cannot read local knowledge configuration/);
 });
 
 test('OpenAI-only launch passes its restriction to guarded startup without forcing login',async()=>{

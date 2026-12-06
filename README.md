@@ -78,6 +78,14 @@ opening browser login. A missing CLI, failed status check or unconfirmed subscri
 does not block another signed-in provider. Only confirmed account providers appear
 in the picker; optional Ollama discovery remains explicit.
 
+Existing local KGs can be reused on every launch: save the absolute pinned runtime
+and registry paths as `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` in the
+project's ignored `.env` (see `.env.example`). `demo:live` reads only the four
+`SYNQO_KNOWLEDGE_*` settings listed there, for its app server only; explicit shell
+settings take precedence. Keep runtime, registry and immutable snapshots in durable
+storage outside the checkout. No temporary harness, re-registration or model call
+is needed. In Knowledge, load registered snapshots and choose All ranked results.
+
 1. If no provider is signed in, startup prints the explicit setup commands. Run
    `npm run setup -- login codex` and/or `npm run setup -- login claude` for the
    accounts you want, complete the browser flow, then rerun the launcher. One is
