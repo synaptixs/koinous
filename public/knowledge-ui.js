@@ -87,7 +87,8 @@
   function collectionView(){
     const root=$('knowledgeCollection');root.replaceChildren();if(!collection)return;
     const c=collection,start=c.total?c.offset+1:0,end=Math.min(c.offset+c.items.length,c.total);
-    root.append(node('h4','Complete native ranking'),node('p','Showing '+start+'–'+end+' of '+c.total+' ranked code hits. Every ranked hit is retained. '+c.documentTotal+' associated document sections are available.'),node('p','Spine native hybrid ranking; candidate pool '+c.config.pool+' covers this snapshot. This is the complete result of that ranking method, not proof of exhaustive relevance or complete source extraction.'));
+    root.append(node('h4','Complete native ranking'),node('p','Showing '+start+'–'+end+' of '+c.total+' ranked code hits. Every ranked hit is retained. '+c.documentTotal+' associated document sections are available.'),node('p','Spine native hybrid ranking; semantic model: '+c.config.semantic+'. Candidate pool '+c.config.pool+' covers this snapshot. This is the complete result of that ranking method, not proof of exhaustive relevance or complete source extraction.'));
+    if(c.execution)root.append(node('p','Local embedding requests: '+c.execution.embeddingCalls+'; embedded inputs: '+c.execution.embeddedTexts+'; discussion calls: '+c.execution.generationCalls+'.'));
     const download=node('a','Download complete KG and ranking');download.href='/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/export';download.download='complete-knowledge.zip';root.append(download);
     const navigation=node('div'),previous=node('button','Previous page'),next=node('button','Next page'),rank=node('input'),go=node('button','Go to rank');
     previous.type=next.type=go.type='button';previous.disabled=c.previousOffset===null;next.disabled=c.nextOffset===null;previous.onclick=()=>pageCollection(c.previousOffset);next.onclick=()=>pageCollection(c.nextOffset);
@@ -103,8 +104,8 @@
   }
   async function searchAll(){
     if(busy||loading)return;invalidate();const s=selected();if(!s||!$('knowledgeQuery').value.trim()){$('knowledgeStatus').textContent='Choose a snapshot and enter a query.';return;}
-    loading=true;requestAbort=new AbortController();const version=generation;notify();$('knowledgeStatus').textContent='Ranking the complete snapshot with Spine; no model calls.';
-    try{const data=await requestJSON('/api/knowledge/collections',{version:1,snapshotId:s.snapshotId,query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value},requestAbort.signal);if(version!==generation){void discard(data.handle);return;}collection=data;collectionView();$('knowledgeStatus').textContent='Complete ranking ready: '+data.total+' code hits and '+data.documentTotal+' associated document sections. Page size affects display only. No discussion was started.';}
+    loading=true;requestAbort=new AbortController();const version=generation;notify();$('knowledgeStatus').textContent='Ranking the complete snapshot with Spine. Configured semantic embeddings run locally; no discussion calls. The first search may take several minutes.';
+    try{const data=await requestJSON('/api/knowledge/collections',{version:1,snapshotId:s.snapshotId,query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value},requestAbort.signal);if(version!==generation){void discard(data.handle);return;}collection=data;collectionView();$('knowledgeStatus').textContent='Complete ranking ready: '+data.total+' code hits and '+data.documentTotal+' associated document sections. Semantic: '+data.config.semantic+'. Page size affects display only. No discussion was started.';}
     catch(error){if(version===generation)$('knowledgeStatus').textContent=error.message;}
     finally{if(version===generation){loading=false;requestAbort=null;notify();}}
   }
@@ -116,7 +117,7 @@
   }
   async function prepareCollection(){
     if(busy||loading||!collection)return;const c=collection;invalidate('Preparing every result for discussion; no model calls.',true);const version=generation;loading=true;requestAbort=new AbortController();notify();
-    try{const data=await requestJSON('/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/prepare',{version:1},requestAbort.signal);if(version!==generation){void discard(data.handle);return;}preview=data;const root=$('knowledgePreview');root.replaceChildren();coverage(data.evidence.knowledge,root);$('knowledgeStatus').textContent='Every available result is pinned for discussion. Start uses this entire pack. No model call has been made.';}
+    try{const data=await requestJSON('/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/prepare',{version:1},requestAbort.signal);if(version!==generation){void discard(data.handle);return;}preview=data;const root=$('knowledgePreview');root.replaceChildren();coverage(data.evidence.knowledge,root);$('knowledgeStatus').textContent='Every available result is pinned for discussion. Start uses this entire pack. No discussion has been started.';}
     catch(error){if(version===generation)$('knowledgeStatus').textContent=error.message;}
     finally{if(version===generation){loading=false;requestAbort=null;notify();}}
   }

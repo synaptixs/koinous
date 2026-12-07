@@ -1,0 +1,7 @@
+# Optional local-only embeddings. Existing Spine version/modules stay pinned.
+-r requirements-knowledge.txt
+synaptixs-spine[semantic]==3.76.0
+numpy==2.5.5
+onnxruntime==1.32.0
+safetensors==0.8.0
+tokenizers==0.23.3

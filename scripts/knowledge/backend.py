@@ -28,7 +28,7 @@ def disable_models_and_network() -> None:
 
 
 class SpineBackend:
-    def __init__(self):
+    def __init__(self, *, allow_local_embeddings=False):
         disable_models_and_network()
         try:
             version = importlib.metadata.version('synaptixs-spine')
@@ -45,9 +45,11 @@ class SpineBackend:
             from orchestrator.pkg import embed
             def deny(*_args, **_kwargs):
                 raise KnowledgeError('UNSUPPORTED_CAPABILITY')
-            embed.OnnxEmbedder.embed = deny
-            embed.embedder_for = deny
-            embed.default_embedder = lambda: None
+            if not allow_local_embeddings:
+                embed.OnnxEmbedder.embed = deny
+                embed.StaticEmbedder.embed = deny
+                embed.embedder_for = deny
+                embed.default_embedder = lambda: None
             self.extractor_type = RepoCodeExtractor
             self.link_docs = link_docs
             self.read_doc_pages = read_doc_pages

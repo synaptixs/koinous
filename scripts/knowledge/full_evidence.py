@@ -19,19 +19,29 @@ SPEC = json.loads((Path(__file__).resolve().parents[2] / 'knowledge/full-consume
 FULL_SCHEMA = {'$defs': {**SCHEMA['$defs'], **SPEC['$defs']}}
 ALL_VERSION = '2.3.0'
 ALL_PROFILE = 'spine-hybrid-all-v1'
+SEMANTIC_VERSION = '2.4.0'
+SEMANTIC_PROFILE = 'spine-hybrid-semantic-v1'
+SEMANTIC_SPEC = json.loads((Path(__file__).resolve().parents[2] / 'knowledge/semantic-consumer-contract.schema.json').read_text())
+SEMANTIC_SCHEMA = {'$defs': {**SCHEMA['$defs'], **SEMANTIC_SPEC['$defs']}}
 ALL_SPEC = json.loads((Path(__file__).resolve().parents[2] / 'knowledge/all-consumer-contract.schema.json').read_text())
 ALL_SCHEMA = {'$defs': {**SCHEMA['$defs'], **ALL_SPEC['$defs']}}
 
 
 def enabled(value):
-    return (value.get('contractVersion'), value.get('profile')) in {(VERSION, PROFILE), (ALL_VERSION, ALL_PROFILE)}
+    return (value.get('contractVersion'), value.get('profile')) in {(VERSION, PROFILE), (ALL_VERSION, ALL_PROFILE), (SEMANTIC_VERSION, SEMANTIC_PROFILE)}
 
 
 def all_results(value):
-    return value.get('contractVersion') == ALL_VERSION and value.get('profile') == ALL_PROFILE
+    return (value.get('contractVersion'), value.get('profile')) in {(ALL_VERSION, ALL_PROFILE), (SEMANTIC_VERSION, SEMANTIC_PROFILE)}
+
+
+def semantic(value):
+    return value.get('contractVersion') == SEMANTIC_VERSION and value.get('profile') == SEMANTIC_PROFILE
 
 
 def schema(value):
+    if semantic(value):
+        return SEMANTIC_SCHEMA
     return ALL_SCHEMA if all_results(value) else FULL_SCHEMA
 
 

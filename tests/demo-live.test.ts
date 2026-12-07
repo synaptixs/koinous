@@ -53,7 +53,7 @@ test('web-search key is forwarded only to the server purpose, never install/auth
 });
 
 test('knowledge paths reach only the app server, never setup children',async()=>{
- const names=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR'],old={...process.env};
+ const names=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR','SYNQO_KNOWLEDGE_EMBED_MODEL','SYNQO_KNOWLEDGE_MODEL_DIR','SYNQO_KNOWLEDGE_VECTOR_DIR'],old={...process.env};
  names.forEach((name,i)=>{process.env[name]='/synthetic/path with spaces/'+i;});
  try{for(const purpose of [undefined,'server'] as const){
   const result=await runDemoCommand({file:process.execPath,args:['-e',`console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]]))))`],capture:true,timeoutMs:3000,...(purpose?{purpose}:{})},new AbortController().signal);

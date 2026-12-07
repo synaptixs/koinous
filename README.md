@@ -80,7 +80,7 @@ in the picker; optional Ollama discovery remains explicit.
 
 Existing local KGs can be reused on every launch: save the absolute pinned runtime
 and registry paths as `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` in the
-project's ignored `.env` (see `.env.example`). `demo:live` reads only the four
+project's ignored `.env` (see `.env.example`). `demo:live` reads only the
 `SYNQO_KNOWLEDGE_*` settings listed there, for its app server only; explicit shell
 settings take precedence. Keep runtime, registry and immutable snapshots in durable
 storage outside the checkout. No temporary harness, re-registration or model call
@@ -397,3 +397,8 @@ The [Unified Knowledge Graph adapter](knowledge/README.md) can build and reopen
 content-pinned code/document snapshots using pinned Spine3.76.0 with no model calls.
 Optional local web setup previews the exact pack used by collaboration; saved
 citations and exports remain available offline. Existing demo/live setup is unchanged.
+
+For optional **local semantic KG search**, see the
+[semantic profile setup](knowledge/README.md#local-semantic-hybrid-profile-24).
+It uses a pinned CPU embedding model and private vector cache; it does not start a
+model discussion. Existing keyword profiles and saved evidence remain compatible.
