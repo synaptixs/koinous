@@ -1,9 +1,9 @@
 # Local Unified Knowledge Graph adapter
 
 The local worker supports immutable snapshots under frozen **Knowledge Contract2.0.0**
-and an explicit **2.1.0 / spine-hybrid-v1** consumer plus **2.2.0 / spine-hybrid-full-v1** full evidence, plus **2.3.0 / spine-hybrid-all-v1** complete native ranking, using **synaptixs-spine==3.76.0**. It is an optional local CLI,
+and an explicit **2.1.0 / spine-hybrid-v1** consumer plus **2.2.0 / spine-hybrid-full-v1** full evidence, plus **2.3.0 / spine-hybrid-all-v1** complete native ranking and **2.4.0 / spine-hybrid-semantic-v1** local semantic retrieval, using **synaptixs-spine==3.76.0**. It is an optional local CLI,
 available through optional local web setup as well as CLI configuration; it preserves the existing published-PKG v1 path.
-No model, provider login, semantic embedding, research or install runs automatically.
+The knowledge worker performs no model query, provider login, research or install on startup. Explicitly configured2.4 searches run local retrieval embeddings; other profiles retain their no-embedding policy.
 
 The four stdio methods are `knowledge.describe`, `knowledge.snapshot`,
 `knowledge.retrieve` and `knowledge.resolve`. The worker validates its exact Spine
@@ -688,3 +688,87 @@ ZIP512MiB, command output16MiB and whole prompt8Mi UTF-16 units. Operations have
 Resource overflow refuses completion rather than advertising a partial collection.
 These are workstation resource bounds, not50/200-result caps. Local Host/Origin and
 protected-tenant refusal apply to search, paging, excerpt, prepare and ZIP routes.
+
+## Local semantic hybrid profile (2.4)
+
+Embeddings were disabled by the original frozen no-model policy. The optional
+**2.4.0 / spine-hybrid-semantic-v1** profile explicitly permits the native local
+meaning leg for complete collection search. Frozen2.0–2.3 profiles retain their
+original no-embedding behavior. Spine's version, modules, ranking implementation,
+registered snapshots and source bytes are unchanged. This adds retrieval embeddings,
+not a generative model discussion or a provider API integration.
+
+Install [requirements-knowledge-semantic.txt](../requirements-knowledge-semantic.txt)
+in an isolated Synqo-owned Python3.12 environment. It retains Spine3.76.0 and pins
+its optional CPU runtime dependencies. Supply the existing approved BGE files in
+`MODEL_DIR/BAAI__bge-small-en-v1.5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`:
+`tokenizer.json` and `onnx/model.onnx`. The native verifier checks both against
+[semantic-runtime.json](semantic-runtime.json) on every search, including warm-cache
+queries. No request installs dependencies, downloads assets or loads remote model
+code. Unknown aliases, absent/mismatched files and unavailable dependencies fail
+explicitly; there is no silent three-leg fallback or stand-in model in production.
+
+Persist these settings in ignored `.env`, then use ordinary `npm run demo:live`:
+
+```dotenv
+SYNQO_KNOWLEDGE_PYTHON=/absolute/persistent/semantic-runtime/bin/python
+SYNQO_KNOWLEDGE_REGISTRY=/absolute/persistent/knowledge/registry.json
+SYNQO_KNOWLEDGE_EMBED_MODEL=bge-small-en-v1.5
+SYNQO_KNOWLEDGE_MODEL_DIR=/absolute/persistent/knowledge/models
+SYNQO_KNOWLEDGE_VECTOR_DIR=/absolute/persistent/knowledge/vectors
+```
+
+All ranked results uses configured semantic retrieval; the two explicitly labelled
+limited/compact keyword modes retain legacy behavior. To use complete three-leg
+search again, set `SYNQO_KNOWLEDGE_EMBED_MODEL=none` and restart. Configuration is
+server-owned; browser requests cannot select model files, cache paths or arbitrary
+models. The launcher forwards only allowlisted knowledge settings to its server,
+never installation/account-status children. Protected tenant routes stay denied.
+
+The semantic search worker alone opts into pinned local embedding execution. It
+still strips credentials, blocks outbound Python sockets/DNS and disables discussion
+inference. Other workers retain the default embedding denial. Both execution counts
+(`embeddingCalls`, `embeddedTexts`, `generationCalls:0`) and the actual model identity
+are returned with collection metadata. Execution counts are operational diagnostics,
+excluded from deterministic ranking identity. Pack preparation reuses the completed
+ranking and does not run embeddings again; its modelsCalled=0 describes that operation.
+
+The native text recipe remains B/version1. BGE uses384 dimensions and its512-token
+input bound; embedding text is model-bounded even though exact full excerpts and
+source ZIPs remain available. Native RRF weights, graph seeding/walk and snapshot-sized
+candidate/return pools are unchanged. Four legs are name/content/meaning/graph. The
+vector cache is native content-keyed SQLite: model SHA, text recipe/version and
+exact indexed text determine each key, so model/source changes cannot reuse stale
+vectors. Keep it in Synqo-owned storage; a search never writes to the producer's
+checkout, snapshot or model files. First-time indexing may take minutes, with a
+600-second process limit and660-second outer cancellation bound. Cancellation kills
+only the owned worker group; a failure publishes no partial complete collection.
+
+The independent closed2.4 schema pins model repository/revision, weight/tokenizer
+hashes, dimensions, token bound and recipe version in every semantic pack. Prompts,
+saved sessions and exports retain this provenance. Saved packs resolve exactly in
+the ordinary no-embedding stdio worker; no model files, vector cache or inference
+are needed to replay. New semantic retrieval is via local collections, not the
+legacy direct stdio retrieve interface. Full-context resource refusal remains
+separate from retrieval; it never selects a hidden subset or starts a discussion.
+
+### Natural-language diagnostic (registered Spine snapshot)
+
+Three source-grounded queries/target symbols were frozen before embedding. Same
+snapshot, public native API and ranking defaults; only the embedder changed. The
+app matches independent native semantic rankings. Exact target-symbol ranks:
+
+| Frozen query | Baseline | Local BGE |
+|---|---:|---:|
+| combine keyword matches source text and graph links into ranked search results | 8 | 4 |
+| which functions call this code and could break if I change it | 9 | 34 |
+| follow an imported Python name through other modules to find where it was originally defined | 287 | 378 |
+
+The first target is HybridRetriever.search; the others are server.blast_radius and
+python_reexport.resolve_reexports. These are specific target ranks, not exhaustive
+labels of every relevant symbol. One improvement and two regressions are a mixed
+result; no general relevance/recall improvement is certified. In the first case,
+search_graph stays1, combine_results moves2→3 and source_text_of3→11. Embeddings add
+meaning evidence but the unchanged fusion can still rank lexical distractors highly.
+No query/model/weight tuning was performed after observing this diagnostic. No
+model discussion or enterprise/live empirical acceptance was run.

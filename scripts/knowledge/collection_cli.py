@@ -1,4 +1,4 @@
-"""Fixed local collection commands; no arbitrary tools, network or model execution."""
+"""Fixed local collection commands; no arbitrary tools, network or generative execution."""
 import json
 from pathlib import Path
 import signal
@@ -15,13 +15,22 @@ def main():
     try:
         raw = sys.stdin.buffer.read(128 * 1024 + 1); require(len(raw) <= 128 * 1024, 'LIMIT_EXCEEDED')
         value = json.loads(raw)
-        backend = SpineBackend(); adapter = Adapter(Path(value['registry']), backend)
+        semantic = value.get('semantic', 'none')
+        enabled = value.get('action') == 'search' and semantic != 'none'
+        backend = SpineBackend(allow_local_embeddings=enabled); adapter = Adapter(Path(value['registry']), backend)
         snapshot = adapter.snapshots.get(value['snapshotId']); require(snapshot is not None, 'SCOPE_DENIED')
         directory = Path(value['directory']); require(directory.is_absolute() and directory.is_dir() and not directory.is_symlink(), 'SCOPE_DENIED')
         action = value['action']
         if action == 'search':
             query = value['query']; require(isinstance(query, str) and 0 < len(query.strip()) <= 6000)
-            result = complete_ranking.create(snapshot, query, directory)
+            embedding = cache = None
+            if enabled:
+                from semantic_search import runtime
+                try:
+                    embedding, cache = runtime(semantic, value['modelDirectory'], value['vectorDirectory'])
+                except Exception as exc:
+                    raise KnowledgeError('EMBEDDING_UNAVAILABLE') from exc
+            result = complete_ranking.create(snapshot, query, directory, embedding=embedding, vector_cache=cache)
         else:
             data = complete_ranking.load_collection(directory, value['collectionId'], snapshot)
             if action == 'item':

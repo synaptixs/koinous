@@ -285,3 +285,18 @@ checked before excerpt, pack and export commands. ZIPs contain all registered
 sources and pinned graph artifacts, not the current live checkout. Cancellation,
 timeout or malformed output never publishes a partial complete collection. Host,
 Origin, no-model/no-network guards and protected-tenant refusal are unchanged.
+
+## Explicit semantic all-results profile — December6, 2026
+
+2.4.0/spine-hybrid-semantic-v1 has its own closed schema. It retains source
+Contract2.0, native all-results ordering, immutable scope and full-evidence limits.
+semantic identifies the exact pinned local BGE revision; embedding pins repository,
+revision, weights/tokenizer SHA256,384 dimensions,512 tokens and recipe version1.
+legsUsed includes meaning. Semantic query execution is admitted only by the local
+collection command's explicit policy. Networking/generative discussion remain
+disabled; all existing worker defaults and frozen2.0–2.3 schemas are unchanged.
+Execution counters are not part of ranking identity. Preparation and exact saved
+resolve perform no embedding inference. Semantic metadata is validated and retained
+in prompt projections and offline reports. Direct stdio2.4 retrieval is refused;
+stdio2.4 resolve accepts validated registered saved packs without model dependencies.
+Semantic failure never falls back or publishes a partial complete collection.

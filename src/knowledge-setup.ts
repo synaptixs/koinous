@@ -30,7 +30,7 @@ export class KnowledgeSetup {
   const bounded=AbortSignal.any([this.stopped.signal,AbortSignal.timeout(150000),...(signal?[signal]:[])]);
   return this.registry.manage(action,value,bounded);
  }
- private collectionSignal(signal?:AbortSignal){return AbortSignal.any([this.stopped.signal,AbortSignal.timeout(150000),...(signal?[signal]:[])]);}
+ private collectionSignal(signal?:AbortSignal){return AbortSignal.any([this.stopped.signal,AbortSignal.timeout(this.env.SYNQO_KNOWLEDGE_EMBED_MODEL&&this.env.SYNQO_KNOWLEDGE_EMBED_MODEL!=='none'?660000:150000),...(signal?[signal]:[])]);}
  async searchAll(value:any,signal?:AbortSignal){
   if(!value||Object.keys(value).sort().join(',')!=='purpose,query,snapshotId,version'||value.version!==1||typeof value.query!=='string'||!value.query.trim()||value.query.length>6000||!['idea','enhancement','gap','issue'].includes(value.purpose))return fail();
   const bounded=this.collectionSignal(signal),snapshot=(await this.catalog(bounded)).find(s=>s.snapshotId===value.snapshotId);if(!snapshot)return fail();

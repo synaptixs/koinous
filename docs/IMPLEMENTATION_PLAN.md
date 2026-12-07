@@ -4552,3 +4552,47 @@ private and ignored/untracked; no machine-specific configuration is committed.
 
 This is an unestimated usability extension after accepted UKG. Overall Synqo remains
 65%, P6 offline80%; P5 enterprise and P6 empirical/live acceptance remain deferred.
+
+### Explicit local semantic KG retrieval — December6, 2026
+
+The original consumer contract and runtime guards deliberately disabled every
+embedding model. The new2.4.0/spine-hybrid-semantic-v1 collection profile explicitly
+admits pinned native BGE-small-en-v1.5 local CPU embeddings while preserving legacy
+2.0–2.3 schemas/behavior and default worker denial. Networking and generative inference
+remain disabled in KG workers. The pinned Spine3.76.0 library, original producer,
+registered sources/identities and ranking algorithm are unchanged. Only the semantic
+search command opts into the native embedder; preparation/resolve/replay do not run
+it. Model repository/revision, weight/tokenizer hashes, dimensions/token bound and
+recipe version travel with semantic evidence and its prompt/export provenance.
+
+The standard launcher forwards explicit embedding/model/cache settings from ignored
+.env to its server only. This workstation uses Synqo-owned copies of the existing
+approved model and vector cache, an isolated semantic runtime and persistent private
+settings. The ordinary localhost:3030 app is enabled; no model download or discussion
+was started. UI shows actual model, meaning-leg ranks, local embedding counters and
+zero discussion calls. Keyword-only legacy modes stay explicit. Whole-context limits
+still fail without silently selecting a subset; cancellation owns only its process
+and scratch group. Missing/mismatched models never silently fall back.
+
+A three-case natural-language diagnostic froze source-grounded target symbols and
+protocol before embedding. Public native API and app top10/rank checks agree. Target
+ranks are8→4 for search ranking,9→34 for change impact and287→378 for Python reexports.
+These are specific target ranks, not exhaustive relevance labels: one improvement
+and two regressions are mixed evidence, not general recall/quality certification.
+No model/weight/query retuning followed the result. Default native ranking remains
+available; embeddings do not eliminate every lexical distractor.
+
+Required npm run check passes source/test typing,773 Node tests/no skips,33 guest
+Python tests and normal21/33 knowledge suites with explicit installed-runtime skips.
+Separate installed suites pass21/21 and33/33. Real local-model fixture parity checks
+all ranks/IDs, complete documents, repeatable ZIP and exact2.4 replay; replay also
+passes in the original environment without embedding dependencies. Mock collaborators
+and saved exports retain semantic provenance. Missing model/pin tampering, legacy
+behavior, scope/Origin/tenant boundaries and cancellation are covered. Browser QA
+confirms model/meaning evidence and rank4 for the reported query. All1350 registered
+bundle files,92 Spine pages, producer Git status and16 historical sessions remain
+unchanged. No new generative discussion occurred.
+
+This is an unestimated post-UKG extension, not new enterprise or empirical discussion
+acceptance. Overall Synqo remains65%, P6 offline80%; historical UKG scoped completion
+is unchanged. The diagnostic does not complete a broad semantic-relevance benchmark.

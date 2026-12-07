@@ -176,7 +176,7 @@ deferred.
 
 ## Optional local knowledge previews
 
-`npm run demo:live` reads the four `SYNQO_KNOWLEDGE_*` path settings in `.env.example`
+`npm run demo:live` reads the documented `SYNQO_KNOWLEDGE_*` settings in `.env.example`
 from the project's ignored `.env`. Only the app-server child receives them;
 installation and account-status children do not. Explicit environment values take
 precedence, including empty values. Other `.env` keys are ignored by this launcher;
@@ -286,3 +286,24 @@ shutdown. Active handles are not durable saved discussions. Existing2.3 saved pa
 and completed sessions remain independently replayable/exportable. See the owning
 [complete ranking guide](knowledge/README.md#complete-native-ranking-and-full-kg-download)
 for precise limits and provenance. Do not publish source ZIPs without reviewing them.
+
+## Optional local retrieval embeddings
+
+Set SYNQO_KNOWLEDGE_EMBED_MODEL=bge-small-en-v1.5 plus absolute
+SYNQO_KNOWLEDGE_MODEL_DIR and SYNQO_KNOWLEDGE_VECTOR_DIR in ignored .env, using an
+isolated runtime from requirements-knowledge-semantic.txt. Native BGE model pins
+are in knowledge/semantic-runtime.json. Use only approved, verified local files;
+startup and requests never download them. Keep the vector cache in private durable
+Synqo storage. No producer or shared Spine runtime needs modification. Ordinary
+npm run demo:live then enables the meaning leg for All ranked results. Startup still
+performs no KG query or discussion; explicit KG queries run local CPU embeddings.
+Use SYNQO_KNOWLEDGE_EMBED_MODEL=none to restore the complete baseline after restart. Missing files,
+wrong hashes or unsupported aliases refuse search instead of silently degrading.
+
+The UI shows the actual semantic model and separate local embedding/discussion
+counts. First indexing may take minutes; semantic worker/outer bounds are600/660
+seconds. Keep cancellation enabled and do not infer a complete result from a failed
+operation. Existing compact/limited modes remain keyword-only. Full-context and
+provider limits stay separate. Semantic saved packs replay without model files or
+network. The three-case diagnostic is mixed (target ranks8→4,9→34,287→378); enabling
+embeddings is not proof of universal natural-language relevance improvement.

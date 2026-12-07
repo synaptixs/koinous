@@ -15,7 +15,7 @@ from full_evidence import exact_item
 METHOD = 'spine.hybrid.all'
 
 
-def rank(snapshot, query):
+def rank(snapshot, query, *, embedding=None, vector_cache=None):
     from orchestrator.pkg import FactStore
     from orchestrator.pkg.facts import FactBatch, NodeKind, EdgeKind
     from orchestrator.pkg.hybrid import HybridConfig, HybridRetriever
@@ -42,7 +42,7 @@ def rank(snapshot, query):
                 continue
             path = root / source['path']; path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(snapshot.source_text[source_id].encode('utf-8'))
-        hits = HybridRetriever(store, root, config=config, embedder=None).search(query, limit=pool)
+        hits = HybridRetriever(store, root, config=config, embedder=embedding, vector_cache=vector_cache).search(query, limit=pool)
     by_path = {s['path']: s for s in snapshot.sources.values()}
     def view(nid):
         node = snapshot.nodes[nid]; prov = node.provenance
@@ -73,7 +73,8 @@ def rank(snapshot, query):
     return {'version': 1, 'method': METHOD, 'scope': dict(snapshot.scope), 'query': query,
             'config': {'pool': pool, 'returnLimit': pool, 'seeds': config.seeds, 'iterations': config.iterations,
                        'recipe': config.recipe.value, 'restart': str(config.restart), 'rrfK': config.rrf_k,
-                       'nameWeight': str(config.name_weight), 'semantic': 'none'},
+                       'nameWeight': str(config.name_weight), 'semantic': embedding.model_id if embedding else 'none',
+                       **({'embedding': __import__('semantic_search').PIN} if embedding else {})},
             'complete': True, 'total': len(rows), 'hits': rows, 'documents': documents,
             'documentTargets': refs, 'documentTotal': len(documents)}
 
@@ -82,17 +83,22 @@ def load_collection(directory, expected, snapshot):
     data = parse(read_file(directory, 'ranking.json', MAX_GRAPH))
     require(identity(data) == expected and data.get('complete') is True, 'SNAPSHOT_MISMATCH')
     require(data.get('scope') == snapshot.scope and data.get('method') == METHOD, 'SCOPE_DENIED')
+    if data['config']['semantic'] != 'none':
+        from semantic_search import PIN
+        require(data['config']['semantic'] == PIN['modelId'] and data['config'].get('embedding') == PIN, 'BUILD_MISMATCH')
     require(data['total'] == len(data['hits']) and data['documentTotal'] == len(data['documents']), 'INVALID_PROVENANCE')
     return data
 
 
-def create(snapshot, query, directory):
-    data = rank(snapshot, query)
+def create(snapshot, query, directory, *, embedding=None, vector_cache=None):
+    data = rank(snapshot, query, embedding=embedding, vector_cache=vector_cache)
     raw = canonical(data); require(len(raw) <= MAX_GRAPH, 'LIMIT_EXCEEDED')
     with (directory / 'ranking.json').open('xb') as stream:
         stream.write(raw)
     return {'collectionId': identity(data), 'total': data['total'], 'documentTotal': data['documentTotal'],
-            'config': data['config'], 'complete': True}
+            'config': data['config'], 'complete': True,
+            'execution': {'embeddingCalls': embedding.calls if embedding else 0,
+                          'embeddedTexts': embedding.texts if embedding else 0, 'generationCalls': 0}}
 
 
 def item(snapshot, data, native_id):
@@ -104,10 +110,11 @@ def item(snapshot, data, native_id):
 
 def pack(snapshot, data, purpose, limits=None):
     import consumer
-    from full_evidence import ALL_VERSION, ALL_PROFILE, MAX_CHARS
-    params = {**snapshot.scope, 'contractVersion': ALL_VERSION, 'profile': ALL_PROFILE,
+    from full_evidence import ALL_VERSION, ALL_PROFILE, SEMANTIC_VERSION, SEMANTIC_PROFILE, MAX_CHARS
+    semantic = data['config']['semantic'] != 'none'
+    params = {**snapshot.scope, 'contractVersion': SEMANTIC_VERSION if semantic else ALL_VERSION, 'profile': SEMANTIC_PROFILE if semantic else ALL_PROFILE,
               'sourceIds': sorted(snapshot.sources), 'query': data['query'], 'purpose': purpose,
-              'semantic': 'none', 'context': [],
+              'semantic': data['config']['semantic'], 'context': [],
               'limits': {'topK': max(1, data['total']), 'maxItems': max(1, data['total'] + data['documentTotal']),
                          'maxPromptChars': MAX_CHARS, 'deadlineMs': 10000}}
     if limits is not None:
@@ -115,7 +122,9 @@ def pack(snapshot, data, purpose, limits=None):
     require(params['limits']['topK'] >= data['total'], 'LIMIT_EXCEEDED')
     native = {'guard': {'pinVerified': True, 'blockedAttempts': [], 'modelCallsAllowed': False},
               'calls': [{'tool': METHOD, 'args': {'query': data['query'], 'pool': data['config']['pool']},
-                         'result': {'model': None, 'legs_used': ['name', 'content', 'graph'],
+                         'result': {'model': data['config']['semantic'] if semantic else None,
+                                    'embedding': data['config'].get('embedding'),
+                                    'legs_used': ['name', 'content', 'meaning', 'graph'] if semantic else ['name', 'content', 'graph'],
                                     'symbols': [{'id': h['nativeEntityId']} for h in data['hits']],
                                     'docs': [{'doc': doc.removeprefix('doc:'), 'for': target}
                                              for doc, target in sorted(data['documentTargets'].items())],

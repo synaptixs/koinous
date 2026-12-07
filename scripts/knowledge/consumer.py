@@ -31,9 +31,9 @@ DEFAULT_LIMITS = {'topK': 8, 'deadlineMs': 10000, 'maxPromptChars': 18000, 'maxI
 TOOLS = ('docs_for', 'explain_symbol', 'blast_radius', 'regression_gaps', 'map_repo', 'file_insights', 'read_memory_bank')
 
 
-def scope(snapshot, full=False, all_results=False):
-    return {**snapshot.scope, 'contractVersion': full_evidence.ALL_VERSION if all_results else full_evidence.VERSION if full else VERSION,
-            'profile': full_evidence.ALL_PROFILE if all_results else full_evidence.PROFILE if full else PROFILE}
+def scope(snapshot, full=False, all_results=False, semantic=False):
+    return {**snapshot.scope, 'contractVersion': full_evidence.SEMANTIC_VERSION if semantic else full_evidence.ALL_VERSION if all_results else full_evidence.VERSION if full else VERSION,
+            'profile': full_evidence.SEMANTIC_PROFILE if semantic else full_evidence.ALL_PROFILE if all_results else full_evidence.PROFILE if full else PROFILE}
 
 
 def describe():
@@ -57,8 +57,11 @@ def describe():
 
 
 def projection(pack):
-    return {k: pack[k] for k in ('snapshotId', 'packSha256', 'profile', 'items', 'origin',
+    result = {k: pack[k] for k in ('snapshotId', 'packSha256', 'profile', 'items', 'origin',
                                  'coverage', 'counts', 'scopeHash', 'contextTools', 'relationships', 'relationshipCounts')}
+    if full_evidence.semantic(pack):
+        result.update(semantic=pack['semantic'], embedding=pack['embedding'])
+    return result
 
 
 def prompt_size(pack):
@@ -228,6 +231,7 @@ def search(snapshot, params, *, runner=None):
     started = time.monotonic()
     full = full_evidence.enabled(params)
     all_results = full_evidence.all_results(params)
+    semantic = full_evidence.semantic(params)
     primary = 'spine.hybrid.all' if all_results else 'search_graph'
     require(params['sourceIds'] == sorted(snapshot.sources), 'SCOPE_DENIED')
     deadline = started + params['limits']['deadlineMs'] / 1000
@@ -239,7 +243,12 @@ def search(snapshot, params, *, runner=None):
     require(all(isinstance(c, dict) and isinstance(c.get('result'), dict) for c in calls), 'BACKEND_FAILURE')
     require(calls[0].get('tool') == primary, 'BACKEND_FAILURE')
     result = calls[0].get('result', {})
-    require(result.get('model') is None and result.get('legs_used') == ['name', 'content', 'graph'], 'UNSUPPORTED_CAPABILITY')
+    if semantic:
+        from semantic_search import PIN as EMBEDDING
+        require(result.get('model') == EMBEDDING['modelId'] and result.get('embedding') == EMBEDDING
+                and result.get('legs_used') == ['name', 'content', 'meaning', 'graph'], 'UNSUPPORTED_CAPABILITY')
+    else:
+        require(result.get('model') is None and result.get('legs_used') == ['name', 'content', 'graph'], 'UNSUPPORTED_CAPABILITY')
     symbols, docs = result.get('symbols'), result.get('docs')
     require(isinstance(symbols, list) and len(symbols) <= params['limits']['topK'] and isinstance(docs, list)
             and (all_results or len(docs) <= 50) and type(result.get('truncated')) is bool, 'BACKEND_FAILURE')
@@ -281,9 +290,10 @@ def search(snapshot, params, *, runner=None):
     for call in calls[1:]:
         current_tool = call['tool']
         referenced(call.get('result', {}))
-    pack = {**scope(snapshot, full, all_results), 'sourceContractVersion': '2.0.0', 'backend': dict(PIN['backend']),
+    pack = {**scope(snapshot, full, all_results, semantic), 'sourceContractVersion': '2.0.0', 'backend': dict(PIN['backend']),
             'selectedSourceIds': sorted(snapshot.sources), 'query': params['query'], 'purpose': params['purpose'],
-            'semantic': 'none', 'legsUsed': ['name', 'content', 'graph'], 'items': [], 'origin': [], 'omitted': [],
+            'semantic': result['model'] if semantic else 'none', 'legsUsed': result['legs_used'],
+            **({'embedding': result['embedding']} if semantic else {}), 'items': [], 'origin': [], 'omitted': [],
             'counts': {'returned': 0, 'nativeReturned': len(symbols), 'total': None, 'truncated': None,
                        'limitReached': result['truncated'], 'packLimited': False, 'internalVisited': None},
             'coverage': {'independentDocuments': False, 'internalTraversalBounded': False,
@@ -330,7 +340,7 @@ def search(snapshot, params, *, runner=None):
     validate_pack(snapshot, pack)
     require(time.monotonic() < deadline, 'TIMEOUT')
     # Diagnostics are native JSON text, outside deterministic pack identity (paths/time may vary).
-    return {**scope(snapshot, full, all_results), 'kind': 'evidence', 'pack': pack,
+    return {**scope(snapshot, full, all_results, semantic), 'kind': 'evidence', 'pack': pack,
             'diagnostics': {'nativeResultsJson': json.dumps(calls, ensure_ascii=False, allow_nan=False),
                             'toolCalls': len(calls), 'guard': native['guard'], 'sessionPolicy': 'one pinned native library query' if all_results else 'one controlled MCP session per request'},
             'latencyMs': int((time.monotonic() - started) * 1000), 'modelsCalled': 0}
@@ -343,6 +353,7 @@ def dispatch(adapter, request):
     require(definition is not None, 'UNSUPPORTED_CAPABILITY')
     full = full_evidence.enabled(request.get('params', {}))
     all_results = full_evidence.all_results(request.get('params', {}))
+    semantic = full_evidence.semantic(request.get('params', {}))
     validate(request, definition, schema=full_evidence.schema(request.get('params', {})) if full else CONSUMER_SCHEMA)
     if method == 'knowledge.describe':
         result = describe()
@@ -353,6 +364,10 @@ def dispatch(adapter, request):
             result.update(contractVersion=full_evidence.ALL_VERSION, profile=full_evidence.ALL_PROFILE, contextTools=[], maxToolCalls=0)
             result['limits'].update(topK=None, maxItems=None)
             result['capabilities']['completeNativeRanking'] = True
+        if semantic:
+            result.update(contractVersion=full_evidence.SEMANTIC_VERSION, profile=full_evidence.SEMANTIC_PROFILE)
+            result['capabilities']['semanticReplay'] = True
+            result['retrievalInterface'] = 'local-collections-only'
         return result
     params = request['params']
     snapshot = adapter.snapshots.get(params['snapshotId'])
@@ -360,12 +375,13 @@ def dispatch(adapter, request):
     snapshot.check_scope(params)
     if method == 'knowledge.resolve':
         pack = adapter.packs.get((params['snapshotId'], params['packSha256']))
-        require(pack is not None and pack.get('contractVersion') == (full_evidence.ALL_VERSION if all_results else full_evidence.VERSION if full else VERSION), 'SNAPSHOT_MISMATCH')
+        require(pack is not None and pack.get('contractVersion') == (full_evidence.SEMANTIC_VERSION if semantic else full_evidence.ALL_VERSION if all_results else full_evidence.VERSION if full else VERSION), 'SNAPSHOT_MISMATCH')
         validate_pack(snapshot, pack)
         items = {i['evidenceId']: i for i in pack['items']}
         require(set(params['evidenceIds']) <= set(items), 'SCOPE_DENIED')
-        return {**scope(snapshot, full, all_results), 'kind': 'resolved', 'packSha256': pack['packSha256'],
+        return {**scope(snapshot, full, all_results, semantic), 'kind': 'resolved', 'packSha256': pack['packSha256'],
                 'items': [deepcopy(items[e]) for e in params['evidenceIds']]}
+    require(not semantic, 'UNSUPPORTED_CAPABILITY')  # Semantic execution is explicit in collection_cli, never legacy stdio.
     require(sum(1 for key in adapter.packs if key[0] == params['snapshotId']) < 32, 'LIMIT_EXCEEDED')
     if all_results:
         from complete_ranking import rank, pack as complete_pack

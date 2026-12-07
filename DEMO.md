@@ -55,7 +55,7 @@ For registered KGs, set `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` 
 in the project's ignored `.env`, using absolute persistent paths. Optional
 `SYNQO_KNOWLEDGE_SNAPSHOT_DIR` chooses durable storage for new builds;
 `SYNQO_KNOWLEDGE_REQUEST_FILE` retains explicit direct-configured retrieval. The
-launcher reads only these four path settings from `.env`, for its app server only.
+launcher reads only these documented knowledge settings from `.env`, for its app server only.
 Explicit environment values override saved settings (including an empty value).
 It does not load model keys, routing, inference flags or PORT from `.env`, and does
 not pass KG paths to installation/account-check children. The ordinary inherited

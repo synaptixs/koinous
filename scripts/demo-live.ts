@@ -9,7 +9,7 @@ import {subscriptionEnvironment} from '../src/provider-config.ts';
 export type DemoCommand={file:string;args:string[];capture:boolean;timeoutMs:number;purpose?:'server'};
 export type DemoRunner=(command:DemoCommand,signal:AbortSignal)=>Promise<AuthResult>;
 const root=fileURLToPath(new URL('../',import.meta.url));
-const knowledgeSettings=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR'] as const;
+const knowledgeSettings=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR','SYNQO_KNOWLEDGE_EMBED_MODEL','SYNQO_KNOWLEDGE_MODEL_DIR','SYNQO_KNOWLEDGE_VECTOR_DIR'] as const;
 // Only local knowledge paths are admitted from .env, only to the app server.
 // Never load it into process.env or pass credentials/live flags to setup children.
 export function localKnowledgeEnvironment(directory:string,source:NodeJS.ProcessEnv=process.env):Record<string,string>{
