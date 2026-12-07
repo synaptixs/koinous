@@ -312,6 +312,45 @@ body{padding:20px;background:radial-gradient(ellipse at 8% 4%,#d7e9ffb3,transpar
 
 .knowledge-setup pre,#knowledgeEvidence pre,dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}.knowledge-setup p,#knowledgeEvidence p,dialog p{overflow-wrap:anywhere}.citation-button{margin:4px;overflow-wrap:anywhere;max-width:100%}#citationTitle{overflow-wrap:anywhere}dialog{max-width:min(52rem,90vw);max-height:85vh;overflow:auto;border:1px solid #8b9db4;border-radius:12px}dialog::backdrop{background:#17263888}
 .knowledge-setup label{display:block;margin:.9rem 0 .35rem}.knowledge-setup select{max-width:100%}.knowledge-setup details>summary{padding:.5rem 0;cursor:pointer}.knowledge-setup button{margin-top:.4rem}
+/* Complete KG explorer: presentation only; native rank and all pages stay intact. */
+#knowledgeCollection{margin-top:24px;min-width:0}
+#knowledgeCollection .kg-results-heading{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#knowledgeCollection h4{margin:0;font-size:17px;color:#203149}
+#knowledgeCollection .kg-search-mode{font-size:12px;background:#e7eefb;color:#244fa8;border:1px solid #c9d8ef;border-radius:20px;padding:4px 9px}
+#knowledgeCollection .kg-results-count{font-size:13px;color:var(--muted);margin:8px 0 16px}
+#knowledgeCollection .kg-results-tools,#knowledgeCollection .kg-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#knowledgeCollection .kg-results-tools{justify-content:space-between;margin-bottom:14px}
+#knowledgeCollection .kg-pager button{background:white;color:#244fa8;border:1px solid var(--line);padding:7px 10px;font-size:12px;margin:0}
+#knowledgeCollection .kg-pager input{width:8ch;margin:0;padding:7px;min-width:0}
+#knowledgeCollection .kg-results-tools a{font-size:12px}
+#knowledgeCollection .kg-explorer{display:grid;grid-template-columns:minmax(230px,.85fr) minmax(0,1.3fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}
+#knowledgeCollection .kg-result-list{max-height:680px;overflow-y:auto;background:#f2f5fa;min-width:0;padding:8px;border-right:1px solid var(--line)}
+#knowledgeCollection .kg-result-row{display:block;width:100%;text-align:left;background:transparent;color:#203149;border:1px solid transparent;border-radius:8px;padding:12px;margin:0 0 5px;font-weight:400;white-space:normal;overflow-wrap:anywhere}
+#knowledgeCollection .kg-result-row[aria-selected=true]{background:white;border-color:#809dc9;box-shadow:0 1px 3px #20314912}
+#knowledgeCollection .kg-result-row:hover{background:#e8effa}
+#knowledgeCollection .kg-result-title{display:flex;gap:9px;align-items:baseline;font-weight:650;font-size:14px}
+#knowledgeCollection .kg-result-rank{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:2ch}
+#knowledgeCollection .kg-result-kind{display:inline-block;font-size:11px;color:#52637a;border:1px solid #cfdae9;border-radius:4px;padding:1px 5px;margin:6px 0}
+#knowledgeCollection .kg-result-description{display:block;font-size:12px;line-height:1.55;color:#40536d}
+#knowledgeCollection .kg-result-path{display:block;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;margin-top:7px}
+#knowledgeCollection .kg-result-detail{padding:20px;min-width:0;max-height:680px;overflow:auto}
+#knowledgeCollection .kg-detail-title{font-size:20px;overflow-wrap:anywhere;line-height:1.4}
+#knowledgeCollection .kg-detail-kind,#knowledgeCollection .kg-detail-label{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 8px}
+#knowledgeCollection .kg-detail-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:18px 0}
+#knowledgeCollection .kg-detail-tabs button{background:transparent;color:#52637a;border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 8px;font-size:12px;margin:0}
+#knowledgeCollection .kg-detail-tabs button[aria-selected=true]{color:#244fa8;border-bottom-color:#244fa8;font-weight:650}
+#knowledgeCollection .kg-detail-panel{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+#knowledgeCollection pre{font-size:12px;line-height:1.6;white-space:pre;overflow:auto;max-height:480px;max-width:100%;background:#f3f6fb;color:#203149;border:1px solid #d6e0ee;border-radius:7px;padding:12px}
+#knowledgeCollection .kg-doc-group{margin:10px 0;padding:10px;border:1px solid #d6e0ee;border-radius:7px}
+#knowledgeCollection summary{cursor:pointer;color:#40536d;font-size:12px;overflow-wrap:anywhere}
+#knowledgeCollection .kg-doc-section{display:block;text-align:left;width:100%;background:#f3f6fb;color:#244fa8;border:1px solid transparent;font-size:12px;white-space:normal;overflow-wrap:anywhere;padding:8px;margin:7px 0 0}
+#knowledgeCollection .kg-doc-section[aria-pressed=true]{border-color:#809dc9;background:#e7eefb}
+#knowledgeCollection .kg-match-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+#knowledgeCollection .kg-match-table th,#knowledgeCollection .kg-match-table td{text-align:left;padding:9px;border-bottom:1px solid #d6e0ee}
+#knowledgeCollection .kg-search-details{margin-top:16px}
+#knowledgeCollection button:focus-visible,#knowledgeCollection input:focus-visible,#knowledgeCollection a:focus-visible{outline:3px solid #688aca;outline-offset:2px}
+#knowledgeCollection button:disabled{opacity:.5;cursor:default}
+@media(max-width:700px){#knowledgeCollection .kg-explorer{grid-template-columns:minmax(0,1fr)}#knowledgeCollection .kg-result-list{max-height:350px;border-right:0;border-bottom:1px solid var(--line)}#knowledgeCollection .kg-result-detail{padding:14px;max-height:none}}
 </style></head><body><main class="workspace-shell">
 <header class="workspace-top"><div class="workspace-brand"><h1>synqo</h1><span>Collaborative research</span></div><p id="providers">Loading provider configuration…</p></header>
 <div class="workspace-layout">

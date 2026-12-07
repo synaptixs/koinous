@@ -95,7 +95,9 @@ def create(snapshot, query, directory, *, embedding=None, vector_cache=None):
     raw = canonical(data); require(len(raw) <= MAX_GRAPH, 'LIMIT_EXCEEDED')
     with (directory / 'ranking.json').open('xb') as stream:
         stream.write(raw)
-    return {'collectionId': identity(data), 'total': data['total'], 'documentTotal': data['documentTotal'],
+    from collection_presentation import create as create_presentation
+    presentation_sha = create_presentation(snapshot, data, directory)
+    return {'presentationSha256': presentation_sha, 'collectionId': identity(data), 'total': data['total'], 'documentTotal': data['documentTotal'],
             'config': data['config'], 'complete': True,
             'execution': {'embeddingCalls': embedding.calls if embedding else 0,
                           'embeddedTexts': embedding.texts if embedding else 0, 'generationCalls': 0}}

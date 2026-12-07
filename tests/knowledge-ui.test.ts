@@ -170,7 +170,7 @@ test('Markdown, JSON and offline HTML preserve exact Unicode excerpts, local anc
 
 class Element {
  children:Element[]=[];value='';hidden=false;disabled=false;className='';type='';open=false;ownText='';attributes:Record<string,string>={};focused=false;onclose?:()=>void;
- onclick?:()=>any;onchange?:()=>any;oninput?:()=>any;
+ onclick?:()=>any;onchange?:()=>any;oninput?:()=>any;onkeydown?:(event:any)=>any;tabIndex=0;id='';
  tagName:string;constructor(tagName=''){this.tagName=tagName;}
  get textContent():string{return this.ownText+this.children.map(c=>c.textContent).join('');}
  set textContent(v:string){this.ownText=v;this.children=[];}
@@ -180,7 +180,7 @@ class Element {
 function ui(fetcher:(url:string,options?:any)=>Promise<any>){
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),elements=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element()]));
  Object.assign(elements.knowledgeMode,{value:'off'});elements.knowledgeDetail.value='compact';elements.knowledgeTopK.value='8';elements.knowledgePurpose.value='idea';elements.researchMode.value='none';elements.question.value='Idea';
- const context:any={document:{getElementById:(id:string)=>elements[id],createElement:(tag:string)=>new Element(tag)},fetch:fetcher,AbortController,Date,JSON};
+ const context:any={document:{getElementById:(id:string)=>elements[id]||Object.values(elements).flatMap(root=>descendants(root)).find(node=>node.id===id),createElement:(tag:string)=>new Element(tag)},fetch:fetcher,AbortController,Date,JSON};
  runInNewContext(readFileSync(new URL('../public/knowledge-ui.js',import.meta.url),'utf8'),context);return {elements,api:context.synqoKnowledge};
 }
 test('knowledge UI stays off without requests, invalidates previews and navigates exact saved excerpts with focus return',async t=>{
@@ -278,14 +278,30 @@ test('full evidence UI requests full context and invalidates a preview when deta
 });
 
 
-test('complete ranking UI pages without trimming and retains inspection after whole-context refusal',async t=>{
+function descendants(root:Element):Element[]{return [root,...root.children.flatMap(descendants)];}
+function findNode(root:Element,text:string){const found=descendants(root).find(n=>n.ownText===text);assert.ok(found,'Missing '+text);return found;}
+test('complete explorer preserves rank, paging, all doc sections, lazy exact excerpts and whole-context refusal',async t=>{
  const f=fixture(t),sent:string[]=[];
- const makePage=(offset=0)=>({handle:'collection',collectionId:'hash',complete:true,total:251,documentTotal:80,config:{pool:301},offset,pageSize:50,previousOffset:offset?offset-50:null,nextOffset:offset+50<251?offset+50:null,items:[{rank:offset+1,nativeEntityId:'native'+offset,name:'ledger',path:'src/policy.py',line:1,kind:'Function',foundBy:'name',documents:[{nativeEntityId:'doc:README.md#policy',path:'README.md',line:1}]}]});
- const u=ui(async(url,options)=>{sent.push(url);if(url==='/api/knowledge')return {ok:true,json:async()=>({snapshots:[f.snapshot]})};if(url==='/api/knowledge/collections')return {ok:true,json:async()=>makePage()};if(url.includes('?offset='))return {ok:true,json:async()=>makePage(Number(new URL(url,'http://offline').searchParams.get('offset')))};if(url.endsWith('/item'))return {ok:true,json:async()=>({available:true,item:{text:'EXACT_FULL_EXCERPT'}})};if(url.endsWith('/prepare'))return {ok:false,json:async()=>({error:'Complete context exceeds a resource limit. No subset selected.'})};return {ok:true,json:async()=>({ok:true})};});
- const e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDetail.value='all';await e.loadKnowledge.onclick!();e.knowledgeSnapshot.value=f.snapshot.snapshotId;e.knowledgeSnapshot.onchange!();await e.previewKnowledge.onclick!();u.api.setBusy(false);
- assert.match(e.knowledgeCollection.textContent,/of 251/);assert.match(u.api.error(),/Prepare all results/);assert.equal(e.knowledgeTopKControls.hidden,true);assert.equal(u.api.capture().evidenceMode,'all');
- const navigation=e.knowledgeCollection.children[4];await navigation.children[1].onclick!();assert.match(e.knowledgeCollection.textContent,/Showing 51/);
- const detail=e.knowledgeCollection.children[5];await detail.children[2].onclick!();assert.match(detail.textContent,/EXACT_FULL_EXCERPT/);
- await e.prepareAllKnowledge.onclick!();assert.match(e.knowledgeStatus.textContent,/No subset selected/);assert.match(e.knowledgeCollection.textContent,/of 251/);assert.match(u.api.error(),/Prepare all results/);assert.ok(!sent.some(x=>x==='/api/sessions'));
- e.knowledgeQuery.value='new';e.knowledgeQuery.oninput!();assert.equal(e.knowledgeCollection.textContent,'');assert.match(u.api.error(),/Search all ranked/);
+ const display={displayName:'Ledger.write',displayKind:'Method',description:'Store immutable ledger entries.',descriptionSource:{startLine:2,endLine:2}};
+ const makePage=(offset=0)=>({handle:'collection',collectionId:'hash',complete:true,total:251,documentTotal:80,config:{pool:301},offset,pageSize:50,previousOffset:offset?offset-50:null,nextOffset:offset+50<251?offset+50:null,items:[0,1].map(i=>({rank:offset+i+1,nativeEntityId:'native'+(offset+i),name:'write',sourceId:'code',path:'src/policy.py',line:1,kind:'Function',legs:{name:2,content:5,graph:1},presentation:display,documents:[1,2].map(line=>({nativeEntityId:'doc'+line,sourceId:'readme',name:'raw-doc',path:'README.md',line,presentation:{displayName:'Policy '+line}}))}))});
+ const u=ui(async(url,options)=>{sent.push(url);if(url==='/api/knowledge')return {ok:true,json:async()=>({snapshots:[f.snapshot]})};if(url==='/api/knowledge/collections')return {ok:true,json:async()=>makePage()};if(url.includes('?offset='))return {ok:true,json:async()=>makePage(Number(new URL(url,'http://offline').searchParams.get('offset')))};if(url.endsWith('/item'))return {ok:true,json:async()=>({available:true,item:{text:'EXACT_FULL_EXCERPT <script>literal</script>',locator:{startLine:1,endLine:9}}})};if(url.endsWith('/prepare'))return {ok:false,json:async()=>({error:'Complete context exceeds a resource limit. No subset selected.'})};return {ok:true,json:async()=>({ok:true})};});
+ const e=u.elements,root=e.knowledgeCollection;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDetail.value='all';await e.loadKnowledge.onclick!();e.knowledgeSnapshot.value=f.snapshot.snapshotId;e.knowledgeSnapshot.onchange!();await e.previewKnowledge.onclick!();u.api.setBusy(false);
+ assert.match(root.textContent,/of 251/);assert.match(root.textContent,/Store immutable/);assert.match(u.api.error(),/Prepare all results/);assert.equal(e.knowledgeTopKControls.hidden,true);assert.equal(u.api.capture().evidenceMode,'all');
+ const options=descendants(root).filter(n=>n.attributes.role==='option');assert.deepEqual(options.map(n=>n.attributes['aria-posinset']),['1','2']);options[0].onkeydown!({key:'ArrowDown',preventDefault(){}});assert.equal(options[1].attributes['aria-selected'],'true');assert.equal(options[1].focused,true);
+ await findNode(root,'Open full excerpt').onclick!();assert.match(root.textContent,/EXACT_FULL_EXCERPT <script>literal<\/script>/);assert.equal(descendants(root).some(n=>n.tagName==='script'),false);
+ findNode(root,'Linked docs (2)').onclick!();assert.equal(descendants(root).filter(n=>n.className==='kg-doc-group').length,1);assert.match(root.textContent,/2 sections/);findNode(root,'Policy 2 · line 2').onclick!();await findNode(root,'Open full excerpt').onclick!();assert.match(root.textContent,/EXACT_FULL_EXCERPT/);
+ findNode(root,'Match details').onclick!();assert.match(root.textContent,/Graph relationships/);assert.match(root.textContent,/#5/);assert.equal(findNode(root,'Technical provenance').open,false);
+ findNode(root,'Code').onclick!();assert.match(root.textContent,/EXACT_FULL_EXCERPT/);assert.equal(sent.filter(x=>x.endsWith('/item')).length,2);
+ await findNode(root,'Next page').onclick!();assert.match(root.textContent,/Showing 51/);assert.deepEqual(descendants(root).filter(n=>n.attributes.role==='option').map(n=>n.attributes['aria-posinset']),['51','52']);
+ const rank=descendants(root).find(n=>n.attributes['aria-label']==='Jump to result rank')!;rank.value='251';findNode(root,'Go to rank').onclick!();await new Promise(r=>setTimeout(r,0));assert.match(root.textContent,/Showing 251/);assert.equal(findNode(root,'Next page').disabled,true);
+ assert.equal((findNode(root,'Download complete KG and ranking') as any).href,'/api/knowledge/collections/collection/export');
+ await e.prepareAllKnowledge.onclick!();assert.match(e.knowledgeStatus.textContent,/No subset selected/);assert.match(root.textContent,/of 251/);assert.ok(!sent.some(x=>x==='/api/sessions'));
+ e.knowledgeQuery.value='new';e.knowledgeQuery.oninput!();assert.equal(root.textContent,'');assert.match(u.api.error(),/Search all ranked/);
+});
+
+test('late exact excerpt cannot restore an invalidated collection',async t=>{
+ const f=fixture(t);let finish!:(value:any)=>void,excerptSignal:AbortSignal|undefined;const pending=new Promise(resolve=>{finish=resolve;});
+ const u=ui(async(url,options)=>{if(url==='/api/knowledge')return {ok:true,json:async()=>({snapshots:[f.snapshot]})};if(url.endsWith('/item')){excerptSignal=options.signal;return pending;}return {ok:true,json:async()=>url==='/api/knowledge/collections'?{handle:'old',collectionId:'hash',total:1,documentTotal:0,config:{},offset:0,pageSize:50,previousOffset:null,nextOffset:null,items:[{rank:1,nativeEntityId:'old-result',name:'old',path:'old.py',line:1,documents:[]}]}:{ok:true}};});
+ const e=u.elements;e.knowledgeMode.value='on';e.knowledgeMode.onchange!();e.knowledgeDetail.value='all';await e.loadKnowledge.onclick!();e.knowledgeSnapshot.value=f.snapshot.snapshotId;e.knowledgeSnapshot.onchange!();await e.previewKnowledge.onclick!();
+ const request=findNode(e.knowledgeCollection,'Open full excerpt').onclick!();e.cancelKnowledge.onclick!();assert.equal(excerptSignal?.aborted,true);finish({ok:true,json:async()=>({available:true,item:{text:'STALE_SOURCE',locator:{startLine:1,endLine:1}}})});await request;assert.equal(e.knowledgeCollection.textContent,'');
 });

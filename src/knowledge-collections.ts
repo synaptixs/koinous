@@ -33,7 +33,8 @@ export async function collectionCommand(env:NodeJS.ProcessEnv,operation:Collecti
  if(reply.error==='LIMIT_EXCEEDED')throw new CollectionError(operation.action==='pack'?'All results remain available for inspection, but the complete discussion context exceeds a process resource limit. No subset was selected or sent to a model.':'The complete ranking exceeded a process resource limit; no partial complete result was published.');
  need(code===0&&reply.result&&!reply.error);return reply.result;
 }
-type Stored={directory:string;collectionId:string;index:Index;snapshot:SnapshotView;purpose:string;expiresAt:number;execution?:{embeddingCalls:number;embeddedTexts:number;generationCalls:0};archive?:{file:string;bytes:number;sha256:string}};
+type Display={sourceId:string;displayName:string;displayKind:string;ownerIds:string[];ownerAmbiguous:boolean;description:string|null;descriptionSource:{kind:string;startLine:number;endLine:number;totalChars:number;truncated:boolean}|null};
+type Stored={directory:string;collectionId:string;index:Index;presentation:Record<string,Display>;snapshot:SnapshotView;purpose:string;expiresAt:number;execution?:{embeddingCalls:number;embeddedTexts:number;generationCalls:0};archive?:{file:string;bytes:number;sha256:string}};
 export class KnowledgeCollections {
  private items=new Map<string,Stored>();private busy=false;
  private env:NodeJS.ProcessEnv;private command:typeof collectionCommand;private now:()=>number;
@@ -58,8 +59,16 @@ export class KnowledgeCollections {
    if(semantic)need(canonicalJSON(index.config.embedding)===canonicalJSON(embeddingPin)&&summary.execution?.generationCalls===0&&summary.execution?.embeddingCalls>=1&&summary.execution?.embeddedTexts>=1);
    const ids=new Set<string>(),sources=new Map(snapshot.sources.map(s=>[s.sourceId,s]));
    for(const [i,row] of index.hits.entries()){need(row.rank===i+1&&typeof row.nativeEntityId==='string'&&!ids.has(row.nativeEntityId)&&sources.get(row.sourceId)?.path===row.path&&Array.isArray(row.documents)&&row.documents.every(d=>Object.hasOwn(index.documents,d)));ids.add(row.nativeEntityId);}
+   const displayFile=join(directory,'presentation.json'),displayStat=await lstat(displayFile);need(displayStat.isFile()&&!displayStat.isSymbolicLink()&&displayStat.size<=128*1024*1024);
+   const display=JSON.parse(await readFile(displayFile,'utf8'));
+   need(sha256(canonicalJSON(display))===summary.presentationSha256&&display.version===1&&display.collectionId===summary.collectionId&&canonicalJSON(display.scope)===canonicalJSON(index.scope));
+   const displayRows=[...index.hits,...Object.values(index.documents)],displayIds=displayRows.map(row=>row.nativeEntityId);
+   need(display.items&&Object.keys(display.items).length===new Set(displayIds).size);
+   for(const row of displayRows){const v=display.items[row.nativeEntityId];need(v&&v.sourceId===row.sourceId&&sources.get(v.sourceId)?.path===row.path&&typeof v.displayName==='string'&&typeof v.displayKind==='string'&&Array.isArray(v.ownerIds)&&v.ownerIds.every((id:unknown)=>typeof id==='string')&&typeof v.ownerAmbiguous==='boolean'&&(v.description===null||typeof v.description==='string'&&Array.from(v.description).length<=2000));
+    const d=v.descriptionSource;need(v.description===null?d===null:d?.kind==='python-docstring'&&Number.isSafeInteger(d.startLine)&&d.startLine>=1&&Number.isSafeInteger(d.endLine)&&d.endLine>=d.startLine&&Number.isSafeInteger(d.totalChars)&&d.totalChars>=Array.from(v.description).length&&d.truncated===(d.totalChars>Array.from(v.description).length));
+   }
    signal.throwIfAborted();
-   const handle=randomUUID();this.items.set(handle,{directory,collectionId:summary.collectionId,index,snapshot,purpose,expiresAt:this.now()+3600000,execution:summary.execution});retained=true;
+   const handle=randomUUID();this.items.set(handle,{directory,collectionId:summary.collectionId,index,presentation:display.items,snapshot,purpose,expiresAt:this.now()+3600000,execution:summary.execution});retained=true;
    return this.page(handle,0,50);
   }catch(error){if(error instanceof CollectionError)throw error;throw new CollectionError('Complete search failed validation; no partial ranking was published.');}
   finally{this.busy=false;if(!retained&&directory)await rm(directory,{recursive:true,force:true});}
@@ -67,7 +76,7 @@ export class KnowledgeCollections {
  page(handle:string,offset:number,size:number){
   const s=this.get(handle),index=s.index;need(Number.isSafeInteger(offset)&&offset>=0&&(offset<index.total||offset===0)&&Number.isSafeInteger(size)&&size>=1&&size<=100);
   const end=Math.min(offset+size,index.total);
-  return structuredClone({version:1,handle,collectionId:s.collectionId,snapshotId:s.snapshot.snapshotId,query:index.query,purpose:s.purpose,complete:true,total:index.total,documentTotal:index.documentTotal,config:index.config,execution:s.execution,offset,pageSize:size,nextOffset:end<index.total?end:null,previousOffset:offset>0?Math.max(0,offset-size):null,items:index.hits.slice(offset,end).map(row=>({...row,documents:row.documents.map(id=>index.documents[id])}))});
+  return structuredClone({version:1,handle,collectionId:s.collectionId,snapshotId:s.snapshot.snapshotId,query:index.query,purpose:s.purpose,complete:true,total:index.total,documentTotal:index.documentTotal,config:index.config,execution:s.execution,offset,pageSize:size,nextOffset:end<index.total?end:null,previousOffset:offset>0?Math.max(0,offset-size):null,items:index.hits.slice(offset,end).map(row=>({...row,presentation:s.presentation[row.nativeEntityId],documents:row.documents.map(id=>({...index.documents[id],presentation:s.presentation[id]}))}))});
  }
  async item(handle:string,nativeEntityId:string,signal:AbortSignal){const s=this.get(handle);need(typeof nativeEntityId==='string'&&nativeEntityId.length<=500);return this.run(s,'item',signal,{nativeEntityId});}
  async pack(handle:string,signal:AbortSignal){const s=this.get(handle),result=await this.run(s,'pack',signal,{purpose:s.purpose});return {snapshot:s.snapshot,...result};}

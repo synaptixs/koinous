@@ -772,3 +772,28 @@ search_graph stays1, combine_results moves2→3 and source_text_of3→11. Embedd
 meaning evidence but the unchanged fusion can still rank lexical distractors highly.
 No query/model/weight tuning was performed after observing this diagnostic. No
 model discussion or enterprise/live empirical acceptance was run.
+
+### Complete search result explorer
+
+All-results search uses a ranked list and selected-result panel. Code shows the
+canonical owner-qualified name, native kind and the first paragraph of a Python
+source docstring when its AST definition matches the recorded source location.
+Missing descriptions stay explicit; other languages are still fully inspectable.
+Linked docs groups every associated section by canonical source ID, using the
+actual Markdown heading at its recorded line. These remain code-associated
+references, not independently ranked prose results. Match details shows native
+per-leg positions, with technical identifiers and configuration collapsed.
+
+Names use CONTAINS ownership, never identifier/path parsing. Source descriptions
+are whitespace-normalized and bounded at 2,000 Unicode characters, with bounds
+reported; exact original excerpts remain available on demand without clipping.
+List previews show 150 characters with an ellipsis. Arrow keys move through the
+ranked page and between tabs. Narrow screens stack the list above its detail.
+
+The private deterministic `presentation.json` is hash-validated and bound to the
+collection, frozen scope and exact source IDs. It is separate from `ranking.json`:
+no retrieval weights, native IDs/order, pagination, evidence packs or ZIP entries
+change. The complete export retains the original ranking and every registered
+source/artifact; presentation metadata is not a new export dependency. Full-context
+refusal still leaves all pages, exact inspection and complete download available.
+No discussion or generated summary is requested by browsing these details.

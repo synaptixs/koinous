@@ -3,6 +3,8 @@
   const $=id=>document.getElementById(id);
   const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   let snapshots=[],preview=null,collection=null,requestAbort=null,generation=0,loading=false,busy=false,view=null,returnFocus=null;
+  let explorerSelected=null,explorerDoc=null,explorerTab='code',collectionControls=[];
+  const collectionExcerpts=new Map();
   const enabled=()=>$('knowledgeMode').value==='on';
   const selected=()=>snapshots.find(s=>s.snapshotId===$('knowledgeSnapshot').value);
   const notify=()=>globalThis.synqoKnowledge?.onchange?.();
@@ -10,7 +12,7 @@
   function invalidate(message='Preview the selected scope before starting.',keepCollection=false){
     generation++;requestAbort?.abort();requestAbort=null;loading=false;
     const old=preview;preview=null;void discard(old?.handle);
-    if(!keepCollection){const oldCollection=collection;collection=null;void discard(oldCollection?.handle);$('knowledgeCollection').replaceChildren();}
+    if(!keepCollection){explorerSelected=null;explorerDoc=null;explorerTab='code';collectionControls=[];collectionExcerpts.clear();const oldCollection=collection;collection=null;void discard(oldCollection?.handle);$('knowledgeCollection').replaceChildren();}
     $('knowledgePreview').replaceChildren();$('knowledgeStatus').textContent=enabled()?message:'Knowledge is off. The idea and optional context are sufficient.';
   }
   function currentRequest(){const s=selected(),mode=$('knowledgeDetail').value;return {version:1,snapshotId:s?.snapshotId,sourceIds:s?.sources.map(s=>s.sourceId)||[],query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value,topK:mode==='all'?Math.max(1,collection?.total||0):Number($('knowledgeTopK').value),evidenceMode:mode==='all'?'all':mode==='full'?'full':'compact'};}
@@ -85,22 +87,80 @@
   }
   async function requestJSON(url,body,signal){const response=await fetch(url,{...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),signal});const data=await response.json();if(!response.ok)throw Error(data.error||'Complete search request failed.');return data;}
   function collectionView(){
-    const root=$('knowledgeCollection');root.replaceChildren();if(!collection)return;
+    const root=$('knowledgeCollection');root.replaceChildren();collectionControls=[];if(!collection)return;
     const c=collection,start=c.total?c.offset+1:0,end=Math.min(c.offset+c.items.length,c.total);
-    root.append(node('h4','Complete native ranking'),node('p','Showing '+start+'–'+end+' of '+c.total+' ranked code hits. Every ranked hit is retained. '+c.documentTotal+' associated document sections are available.'),node('p','Spine native hybrid ranking; semantic model: '+c.config.semantic+'. Candidate pool '+c.config.pool+' covers this snapshot. This is the complete result of that ranking method, not proof of exhaustive relevance or complete source extraction.'));
-    if(c.execution)root.append(node('p','Local embedding requests: '+c.execution.embeddingCalls+'; embedded inputs: '+c.execution.embeddedTexts+'; discussion calls: '+c.execution.generationCalls+'.'));
-    const download=node('a','Download complete KG and ranking');download.href='/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/export';download.download='complete-knowledge.zip';root.append(download);
-    const navigation=node('div'),previous=node('button','Previous page'),next=node('button','Next page'),rank=node('input'),go=node('button','Go to rank');
-    previous.type=next.type=go.type='button';previous.disabled=c.previousOffset===null;next.disabled=c.nextOffset===null;previous.onclick=()=>pageCollection(c.previousOffset);next.onclick=()=>pageCollection(c.nextOffset);
-    rank.type='number';rank.min='1';rank.max=String(Math.max(1,c.total));rank.value=String(Math.max(1,start));rank.setAttribute('aria-label','Jump to result rank');go.onclick=()=>{const value=Number(rank.value);if(Number.isSafeInteger(value)&&value>=1&&value<=c.total)void pageCollection(Math.floor((value-1)/c.pageSize)*c.pageSize);};navigation.append(previous,next,rank,go);root.append(navigation);
-    function excerpt(parent,entry){const button=node('button','Open full excerpt');button.type='button';button.onclick=async()=>{
-      if(busy||loading)return;const version=generation;loading=true;requestAbort=new AbortController();button.disabled=true;notify();
-      try{const data=await requestJSON('/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/item',{version:1,nativeEntityId:entry.nativeEntityId},requestAbort.signal);if(version===generation){parent.append(node(data.available?'pre':'p',data.available?data.item.text:data.reason));button.hidden=true;}}
-      catch(error){if(version===generation)parent.append(node('p',error.message));}
-      finally{if(version===generation){loading=false;requestAbort=null;button.disabled=false;notify();}}
-    };parent.append(button);}
-    for(const item of c.items){const detail=node('details');detail.append(node('summary',item.rank+'. '+item.name+' — '+item.path+':'+item.line),node('p',item.kind+' · '+item.nativeEntityId+' · '+item.foundBy));excerpt(detail,item);
-      for(const doc of item.documents){const related=node('details');related.append(node('summary','Document: '+doc.path+':'+doc.line));excerpt(related,doc);detail.append(related);}root.append(detail);}
+    if(!c.items.some(item=>item.nativeEntityId===explorerSelected))explorerSelected=c.items[0]?.nativeEntityId||null;
+    const styled=(tag,klass,text)=>{const n=node(tag,text);n.className=klass;return n;};
+    const control=(button,disabled=false)=>{collectionControls.push({button,disabled});button.disabled=busy||loading||disabled;return button;};
+    const heading=styled('div','kg-results-heading');heading.append(node('h4','Search results'),styled('span','kg-search-mode',c.config.semantic&&c.config.semantic!=='none'?'Local semantic hybrid':'Keyword + graph'));
+    root.append(heading,styled('p','kg-results-count','Showing '+start+'–'+end+' of '+c.total+' ranked code hits · '+c.documentTotal+' linked document sections.'));
+    const tools=styled('div','kg-results-tools'),navigation=styled('nav','kg-pager');navigation.setAttribute('aria-label','Knowledge result pages');
+    const previous=node('button','Previous page'),next=node('button','Next page'),rank=node('input'),go=node('button','Go to rank');
+    previous.type=next.type=go.type='button';control(previous,c.previousOffset===null);control(next,c.nextOffset===null);control(go,c.total===0);
+    previous.onclick=()=>pageCollection(c.previousOffset);next.onclick=()=>pageCollection(c.nextOffset);
+    rank.type='number';rank.min='1';rank.max=String(Math.max(1,c.total));rank.value=String(Math.max(1,start));rank.setAttribute('aria-label','Jump to result rank');
+    go.onclick=()=>{const value=Number(rank.value);if(Number.isSafeInteger(value)&&value>=1&&value<=c.total)void pageCollection(Math.floor((value-1)/c.pageSize)*c.pageSize);};navigation.append(previous,next,rank,go);
+    const download=node('a','Download complete KG and ranking');download.href='/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/export';download.download='complete-knowledge.zip';tools.append(navigation,download);root.append(tools);
+    if(!c.items.length){root.append(node('p','No ranked code matches. The complete registered KG remains available in the download.'));return;}
+    const workspace=styled('div','kg-explorer'),list=styled('div','kg-result-list'),detail=styled('section','kg-result-detail');
+    list.setAttribute('role','listbox');list.setAttribute('aria-label','Ranked code results');detail.setAttribute('aria-label','Selected knowledge result');
+    workspace.append(list,detail);root.append(workspace);
+    const rowButtons=[];
+    c.items.forEach((item,index)=>{
+      const p=item.presentation,button=styled('button','kg-result-row');button.type='button';button.setAttribute('role','option');button.setAttribute('aria-label','Result '+item.rank+' '+(p?.displayName||item.name));button.setAttribute('aria-posinset',String(item.rank));button.setAttribute('aria-setsize',String(c.total));control(button);
+      const title=styled('span','kg-result-title');title.append(styled('span','kg-result-rank',String(item.rank)),styled('span','kg-result-name',p?.displayName||item.name));
+      const description=p?.description;button.append(title,styled('span','kg-result-kind',p?.displayKind||item.kind),styled('span','kg-result-description',description?(Array.from(description).length>150?Array.from(description).slice(0,150).join('')+'…':description):'Source description unavailable.'),styled('span','kg-result-path',item.path+':'+item.line));
+      button.onclick=()=>choose(index);button.onkeydown=event=>{let at=index;if(event.key==='ArrowDown')at=Math.min(index+1,c.items.length-1);else if(event.key==='ArrowUp')at=Math.max(0,index-1);else if(event.key==='Home')at=0;else if(event.key==='End')at=c.items.length-1;else return;event.preventDefault();choose(at,true);};
+      rowButtons.push(button);list.append(button);
+    });
+    const baseControls=collectionControls.slice();
+    function choose(index,focus=false){if(busy||loading)return;explorerSelected=c.items[index].nativeEntityId;explorerDoc=null;drawDetail();if(focus)rowButtons[index].focus();}
+    function drawDetail(){
+      collectionControls=baseControls.slice();detail.replaceChildren();const item=c.items.find(i=>i.nativeEntityId===explorerSelected)||c.items[0],p=item.presentation;
+      rowButtons.forEach((button,i)=>{const active=c.items[i].nativeEntityId===item.nativeEntityId;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;});
+      const selectedName=styled('h4','kg-detail-title',p?.displayName||item.name);selectedName.setAttribute('aria-live','polite');
+      detail.append(styled('p','kg-detail-kind','Result #'+item.rank+' · '+(p?.displayKind||item.kind)),selectedName,styled('p','kg-result-path',item.path+':'+item.line));
+      const tabs=styled('div','kg-detail-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Knowledge result detail');
+      const tabNames=[['code','Code'],['docs','Linked docs ('+item.documents.length+')'],['matches','Match details']];
+      for(const [key,label] of tabNames){const b=node('button',label);b.type='button';b.id='kg-explorer-'+key+'-tab';b.setAttribute('role','tab');b.setAttribute('aria-controls','kg-explorer-'+key);b.setAttribute('aria-selected',String(explorerTab===key));b.tabIndex=explorerTab===key?0:-1;
+        b.onclick=()=>{explorerTab=key;drawDetail();detailTabFocus(tabNames.findIndex(t=>t[0]===key));};b.onkeydown=event=>{let at=tabNames.findIndex(t=>t[0]===key);if(event.key==='ArrowRight')at=(at+1)%tabNames.length;else if(event.key==='ArrowLeft')at=(at+tabNames.length-1)%tabNames.length;else if(event.key==='Home')at=0;else if(event.key==='End')at=tabNames.length-1;else return;event.preventDefault();explorerTab=tabNames[at][0];drawDetail();detailTabFocus(at);};tabs.append(b);}
+      function detailTabFocus(at){const id='kg-explorer-'+tabNames[at][0]+'-tab';$(id)?.focus();}
+      detail.append(tabs);
+      const panel=styled('div','kg-detail-panel');panel.id='kg-explorer-'+explorerTab;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',panel.id+'-tab');detail.append(panel);
+      if(explorerTab==='code'){
+        const origin=p?.descriptionSource;panel.append(styled('p','kg-detail-label',origin?'Source docstring · first paragraph · lines '+origin.startLine+'–'+origin.endLine:'Source description'),node('p',p?.description||'Source description unavailable. Open the exact source excerpt to inspect this result.'));
+        if(origin?.truncated)panel.append(styled('p','kg-detail-label','Showing '+Array.from(p.description).length+' of '+origin.totalChars+' description characters. The full source excerpt remains available.'));
+        fullSource(panel,item);
+      }else if(explorerTab==='docs'){
+        panel.append(styled('p','kg-detail-label',item.documents.length+' associated sections. These references are linked to this code; they are not independently ranked prose results.'));
+        if(!item.documents.length)panel.append(node('p','No associated document sections were recorded for this result.'));
+        const groups=new Map();for(const doc of item.documents){if(!groups.has(doc.sourceId))groups.set(doc.sourceId,[]);groups.get(doc.sourceId).push(doc);}
+        for(const docs of groups.values()){
+          const group=styled('details','kg-doc-group');group.open=true;group.append(node('summary',docs[0].path+' · '+docs.length+' section'+(docs.length===1?'':'s')));
+          for(const doc of docs){const b=styled('button','kg-doc-section',(doc.presentation?.displayName||doc.name)+' · line '+doc.line);b.type='button';b.setAttribute('aria-pressed',String(explorerDoc===doc.nativeEntityId));control(b);b.onclick=()=>{if(busy||loading)return;explorerDoc=doc.nativeEntityId;drawDetail();};group.append(b);}panel.append(group);
+        }
+        const doc=item.documents.find(d=>d.nativeEntityId===explorerDoc);if(doc){panel.append(node('h5',doc.presentation?.displayName||doc.name),styled('p','kg-result-path',doc.path+':'+doc.line));fullSource(panel,doc);}
+      }else{
+        panel.append(node('p','Positions within each retrieval method; lower is better. These are not confidence scores.'));
+        const table=styled('table','kg-match-table'),head=node('thead'),header=node('tr');header.append(node('th','Match method'),node('th','Rank'));head.append(header);table.append(head);const body=node('tbody');
+        for(const [leg,label] of [['name','Name match'],['content','Source text'],['meaning','Semantic similarity'],['graph','Graph relationships']]){if(item.legs?.[leg]===undefined)continue;const row=node('tr');row.append(node('td',label),node('td','#'+item.legs[leg]));body.append(row);}table.append(body);panel.append(table);
+        const provenance=node('details');provenance.append(node('summary','Technical provenance'),node('pre',JSON.stringify({nativeEntityId:item.nativeEntityId,kind:item.kind,ownerIds:p?.ownerIds,ownerAmbiguous:p?.ownerAmbiguous,sourceId:item.sourceId,snapshotId:c.snapshotId,collectionId:c.collectionId,foundBy:item.foundBy,weak:item.weak,descriptionSource:p?.descriptionSource,config:c.config},null,2)));panel.append(provenance);
+      }
+    }
+    function fullSource(parent,entry){
+      const cached=collectionExcerpts.get(entry.nativeEntityId);
+      if(cached?.available){parent.append(styled('p','kg-detail-label','Exact full excerpt · lines '+cached.item.locator.startLine+'–'+cached.item.locator.endLine),node('pre',cached.item.text));return;}
+      if(cached&&!cached.error){parent.append(node('p',cached.reason));return;}
+      if(cached?.error)parent.append(node('p',cached.reason));
+      const button=node('button',cached?.error?'Retry full excerpt':'Open full excerpt');button.type='button';control(button);button.onclick=async()=>{
+        if(busy||loading)return;const version=generation;loading=true;requestAbort=new AbortController();notify();
+        try{const data=await requestJSON('/api/knowledge/collections/'+encodeURIComponent(c.handle)+'/item',{version:1,nativeEntityId:entry.nativeEntityId},requestAbort.signal);if(version===generation&&collection?.handle===c.handle){collectionExcerpts.set(entry.nativeEntityId,data);while(collectionExcerpts.size>8)collectionExcerpts.delete(collectionExcerpts.keys().next().value);drawDetail();}}
+        catch(error){if(version===generation&&collection?.handle===c.handle){collectionExcerpts.set(entry.nativeEntityId,{error:true,reason:error.message||'Source excerpt unavailable.'});drawDetail();}}
+        finally{if(version===generation){loading=false;requestAbort=null;notify();}}
+      };parent.append(button);
+    }
+    drawDetail();
+    const diagnostics=styled('details','kg-search-details');diagnostics.append(node('summary','Search details and coverage'),node('p','The full ranking is retained. Ranking completeness does not certify relevance or complete extraction. Sources are frozen at the registered revision.'),node('pre',JSON.stringify({query:c.query,snapshotId:c.snapshotId,collectionId:c.collectionId,config:c.config,execution:c.execution},null,2)));root.append(diagnostics);
   }
   async function searchAll(){
     if(busy||loading)return;invalidate();const s=selected();if(!s||!$('knowledgeQuery').value.trim()){$('knowledgeStatus').textContent='Choose a snapshot and enter a query.';return;}
@@ -111,7 +171,7 @@
   }
   async function pageCollection(offset){
     if(busy||loading||offset===null||!collection)return;const c=collection,version=generation;loading=true;requestAbort=new AbortController();notify();
-    try{const data=await requestJSON('/api/knowledge/collections/'+encodeURIComponent(c.handle)+'?offset='+offset+'&size='+c.pageSize,undefined,requestAbort.signal);if(version===generation){collection=data;collectionView();}}
+    try{const data=await requestJSON('/api/knowledge/collections/'+encodeURIComponent(c.handle)+'?offset='+offset+'&size='+c.pageSize,undefined,requestAbort.signal);if(version===generation){collection=data;explorerDoc=null;collectionView();}}
     catch(error){if(version===generation)$('knowledgeStatus').textContent=error.message;}
     finally{if(version===generation){loading=false;requestAbort=null;notify();}}
   }
@@ -153,7 +213,7 @@
     section.append(node('p','Citations establish availability, not truth. Missing-evidence requests do not cause another search or model call.'));root.append(section);
   }
   const api=globalThis.synqoKnowledge={onchange:null,error,showEvidence,assessment,
-    setBusy(value){busy=value;for(const id of ['knowledgeMode','knowledgeSnapshot','knowledgeDetail','knowledgePurpose','knowledgeQuery','knowledgeTopK','loadKnowledge','previewKnowledge','prepareAllKnowledge','knowledgeAction','knowledgeDirectory','knowledgeRepositoryPath','knowledgeCommit','knowledgeProjectId','knowledgeRepositoryId','knowledgeCodePaths','knowledgeDocuments','registerKnowledge','inspectKnowledge','buildKnowledge'])$(id).disabled=busy||loading;$('cancelKnowledge').disabled=busy||!loading;$('knowledgeTopKControls').hidden=$('knowledgeDetail').value==='all';$('prepareAllKnowledge').hidden=!collection||$('knowledgeDetail').value!=='all';$('prepareAllKnowledge').disabled=busy||loading||!collection?.total;$('previewKnowledge').textContent=$('knowledgeDetail').value==='all'?'Search all ranked results':'Preview evidence';},
+    setBusy(value){busy=value;for(const id of ['knowledgeMode','knowledgeSnapshot','knowledgeDetail','knowledgePurpose','knowledgeQuery','knowledgeTopK','loadKnowledge','previewKnowledge','prepareAllKnowledge','knowledgeAction','knowledgeDirectory','knowledgeRepositoryPath','knowledgeCommit','knowledgeProjectId','knowledgeRepositoryId','knowledgeCodePaths','knowledgeDocuments','registerKnowledge','inspectKnowledge','buildKnowledge'])$(id).disabled=busy||loading;for(const {button,disabled} of collectionControls)button.disabled=busy||loading||disabled;$('cancelKnowledge').disabled=busy||!loading;$('knowledgeTopKControls').hidden=$('knowledgeDetail').value==='all';$('prepareAllKnowledge').hidden=!collection||$('knowledgeDetail').value!=='all';$('prepareAllKnowledge').disabled=busy||loading||!collection?.total;$('previewKnowledge').textContent=$('knowledgeDetail').value==='all'?'Search all ranked results':'Preview evidence';},
     selection(){if(error())throw Error(error());return enabled()?{version:1,handle:preview.handle,request:preview.request}:null;},
     capture(){return {mode:$('knowledgeMode').value,snapshotId:$('knowledgeSnapshot').value,query:$('knowledgeQuery').value,purpose:$('knowledgePurpose').value,topK:$('knowledgeTopK').value,evidenceMode:$('knowledgeDetail').value};},
     restore(saved){invalidate();$('knowledgeMode').value=saved?.mode||'off';$('knowledgeSnapshot').value=saved?.snapshotId||'';$('knowledgeQuery').value=saved?.query||'';$('knowledgeDetail').value=saved?.evidenceMode||'all';$('knowledgePurpose').value=saved?.purpose||'idea';$('knowledgeTopK').value=saved?.topK||'50';$('knowledgeControls').hidden=!enabled();$('knowledgeStatus').textContent=enabled()?'Setup restored. Preview the selected scope before starting.':'Knowledge is off. The idea and optional context are sufficient.';scope();},
