@@ -35,17 +35,30 @@ must still be established for an actual corporate acceptance run.
 
 ## Available providers at local startup
 
-`demo:live` installs dependencies, then delegates to `start:real` for independent
-OpenAI/Claude subscription-status checks. Missing CLI, status failures/timeouts and
-unconfirmed accounts are skipped, with no automatic login or API-key fallback.
-The server excludes skipped native providers from health/picker/API choices. One
-confirmed provider suffices for two distinct explicit model IDs. If neither is
-confirmed, startup stops with explicit login, Ollama-only and mock alternatives.
-`--openai-only` checks only Codex; `--ollama-only` performs no native account check.
-Optional Ollama metadata discovery remains explicit, not a startup probe.
+`npm run demo:live` installs dependencies and, in an interactive terminal, opens
+account onboarding. Users choose OpenAI/Claude/Grok/Gemini, connect their own
+accounts and then open the app to enter an idea. Only Start discussion sends prompts.
+Confirmed native accounts can be reused or explicitly reconnected. No API-key
+fallback is available. `--connect` explicitly requests the wizard; noninteractive
+startup retains independent native status checks and skips unavailable accounts.
 
-Use `npm run setup -- login codex` and/or `npm run setup -- login claude` only for
-the desired accounts, then restart. Status output never establishes workspace,
+For Grok on macOS Apple Silicon, Synqo automatically acquires pinned official tools
+and a checksum-pinned machine image in private per-user storage, then uses its
+existing disposable-VM sandbox and auth-only preflight. The Podman package is
+extracted without executing installer scripts; a wrapper isolates all Podman config,
+data, cache and runtime state. System services/sockets and unrelated VMs are untouched.
+No VM image/path/hash/egress configuration is required for default setup. Explicit
+advanced runtime overrides remain supported. A failed pin, isolation check or owned
+VM teardown stops setup without a weaker fallback. All eleven sandbox checks and
+synthetic-only cleanup were verified on the private automatic runtime; no real
+account or model acceptance follows from that infrastructure test.
+
+Gemini setup installs CLI0.65.0 privately if needed and uses public ACP
+initialize/authenticate with Google OAuth in its per-user profile. No session/new
+or session/prompt occurs during setup. Existing native provider setup commands and
+noninteractive start:real behavior remain available. See the current
+[account onboarding guide](DEMO.md#connect-your-own-accounts-with-one-launcher).
+Status output never establishes workspace,
 model entitlement or quota. Dependency-installation failures still stop startup.
 An account that fails after discussion dispatch remains a recorded provider failure;
 the existing roster and stop/partial-evidence semantics do not change. No participant

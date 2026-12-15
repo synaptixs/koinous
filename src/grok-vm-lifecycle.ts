@@ -9,10 +9,10 @@ import type {VMConnection} from './grok-build-vm.ts';
 export const LINUX_BUILD_SHA256='3aa36883574b263088e5addffe241f55430e8daaee1a0c4934b02180007a9761';
 export const SANDBOX_CHECKS=['rootReadOnly','workspaceReadOnly','runtimeSocketsHidden','hostHomeAbsent','guestHomeHidden','stagingHidden','otherProfilesHidden','profileWritable','credentialMode600','networkNamespaceIsolated','networkInterfacesIsolated'] as const;
 export type VMConfig={podman:string;authHome:string;binary:string;image:string;imageSha256:string;stateDir:string;egressHosts?:readonly string[]};
-export function vmConfig():VMConfig{
-  return {egressHosts:grokEgressHosts(),podman:process.env.GROK_BUILD_PODMAN||'',authHome:process.env.GROK_BUILD_AUTH_HOME||'',
-    binary:process.env.GROK_BUILD_LINUX_BINARY||'',image:process.env.GROK_BUILD_VM_IMAGE||'',
-    imageSha256:process.env.GROK_BUILD_VM_IMAGE_SHA256||'',stateDir:join(homedir(),'.local/state/koinous')};
+export function vmConfig(env:NodeJS.ProcessEnv=process.env):VMConfig{
+  return {egressHosts:grokEgressHosts(JSON.parse(env.GROK_BUILD_EGRESS_HOSTS||'[]')),podman:env.GROK_BUILD_PODMAN||'',authHome:env.GROK_BUILD_AUTH_HOME||'',
+    binary:env.GROK_BUILD_LINUX_BINARY||'',image:env.GROK_BUILD_VM_IMAGE||'',
+    imageSha256:env.GROK_BUILD_VM_IMAGE_SHA256||'',stateDir:join(homedir(),'.local/state/koinous')};
 }
 async function sha256(path:string){const hash=createHash('sha256');for await(const chunk of createReadStream(path))hash.update(chunk);return hash.digest('hex');}
 export async function verifyVMArtifacts(config:VMConfig){

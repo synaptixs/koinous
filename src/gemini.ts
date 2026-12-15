@@ -1,6 +1,6 @@
 import {StringDecoder} from 'node:string_decoder';
 import {spawn} from 'node:child_process';
-import {constants,openSync,closeSync,fstatSync,readFileSync,realpathSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {constants,openSync,closeSync,fstatSync,readFileSync,realpathSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync} from 'node:fs';
 import {homedir,tmpdir} from 'node:os';
 import {dirname,join,isAbsolute} from 'node:path';
 import type {Adapter,Reply,Round} from './core.ts';
@@ -9,7 +9,10 @@ import {WorkerEgress} from './worker-egress.ts';
 
 export const GEMINI_CLI_PIN='0.65.0';
 // Explicit model IDs only. The CLI's auto model/fallback is not a selected model.
-export function geminiInstallation(path=process.env.GEMINI_CLI_PATH||'/opt/homebrew/bin/gemini'){
+export function geminiPersonalPaths(home=process.env.HOME||homedir()){
+ const base=join(home,'.local/share/synqo/gemini');return {base,cli:join(base,'cli/node_modules/@google/gemini-cli/bundle/gemini.js'),home:join(base,'login')};
+}
+export function geminiInstallation(path=process.env.GEMINI_CLI_PATH||(existsSync(geminiPersonalPaths().cli)?geminiPersonalPaths().cli:'/opt/homebrew/bin/gemini')){
  if(!isAbsolute(path))throw new ProviderFailure('configuration','GEMINI_CLI_PATH must be absolute');
  try{const cli=realpathSync(path),root=dirname(dirname(cli)),pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
   if(pkg.name!=='@google/gemini-cli'||pkg.version!==GEMINI_CLI_PIN||cli!==join(root,'bundle/gemini.js'))throw Error();
@@ -28,7 +31,7 @@ export function geminiReply(output:unknown,requestedModel:string):Reply{
  const usage={inputTokens:tokenCount(tokens?.prompt),outputTokens,cacheReadTokens:tokenCount(tokens?.cached),reasoningTokens:tokenCount(tokens?.thoughts),usd:null};
  return {text:d.response,model:requestedModel,requestedModel,sessionId:typeof d.session_id==='string'?d.session_id:undefined,usage};
 }
-function cachedLogin(target:string,source=process.env.HOME||homedir()){
+function cachedLogin(target:string,source=process.env.GEMINI_AUTH_HOME||(existsSync(join(geminiPersonalPaths().home,'.gemini/oauth_creds.json'))?geminiPersonalPaths().home:process.env.HOME||homedir())){
  // Copy only the already authorized Google login into an invocation-private home.
  // No global/project settings, extensions, hooks, MCP credentials or context files.
  for(const file of ['oauth_creds.json','google_accounts.json']){

@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {subscriptionEnvironment} from './provider-config.ts';
 export type LoginProvider='codex'|'claude';
 export type AuthResult={code:number;stdout:string;stderr:string};
-export type AuthRunner=(provider:LoginProvider,action:'login'|'status')=>Promise<AuthResult>;
+export type AuthRunner=(provider:LoginProvider,action:'login'|'status',signal?:AbortSignal)=>Promise<AuthResult>;
 export function authCommand(provider:LoginProvider,action:'login'|'status',platform=process.platform,arch=process.arch){
  if(!['codex','claude'].includes(provider)||!['login','status'].includes(action))throw Error('Choose login/status and codex/claude only.');
  const root=fileURLToPath(new URL('../node_modules/',import.meta.url));
@@ -13,7 +13,8 @@ export function authCommand(provider:LoginProvider,action:'login'|'status',platf
  if(!['darwin','linux','win32'].includes(platform)||!['x64','arm64'].includes(arch))throw Error('Unsupported CLI platform; use a supported developer workstation.');
  return {file:join(root,`@anthropic-ai/claude-agent-sdk-${platform}-${arch}`,platform==='win32'?'claude.exe':'claude'),args:['--settings','{"forceLoginMethod":"claudeai"}','--setting-sources','','auth',action,...(action==='login'?['--claudeai']:[])]};
 }
-export const runAuth:AuthRunner=async(provider,action)=>{
+export const runAuth:AuthRunner=async(provider,action,signal)=>{
+ signal?.throwIfAborted();
  const command=authCommand(provider,action);
  const binary=provider==='codex'?command.args[0]:command.file;
  if(!existsSync(binary))throw Error('Pinned provider CLI missing. Run npm ci, then retry setup.');
@@ -27,10 +28,11 @@ export const runAuth:AuthRunner=async(provider,action)=>{
   let killTimer:ReturnType<typeof setTimeout>|undefined;
   const stop=()=>{failed=true;child.kill();killTimer??=setTimeout(()=>child.kill('SIGKILL'),1000);};
   const timer=setTimeout(stop,action==='login'?300000:15000);
+  signal?.addEventListener('abort',stop,{once:true});if(signal?.aborted)stop();
   const collect=(kind:'stdout'|'stderr',chunk:Buffer)=>{bytes+=chunk.length;if(bytes>65536){stop();return;}if(kind==='stdout')stdout+=chunk;else stderr+=chunk;};
   child.stdout?.on('data',chunk=>collect('stdout',chunk));child.stderr?.on('data',chunk=>collect('stderr',chunk));
   child.once('error',()=>{failed=true;});
-  child.once('close',code=>{clearTimeout(timer);if(killTimer)clearTimeout(killTimer);if(failed)reject(Error('Provider authentication command failed or timed out. No model call was made.'));else resolve({code:code??1,stdout,stderr});});
+  child.once('close',code=>{clearTimeout(timer);if(killTimer)clearTimeout(killTimer);signal?.removeEventListener('abort',stop);if(failed)reject(Error('Provider authentication command failed or timed out. No model call was made.'));else resolve({code:code??1,stdout,stderr});});
  });
 };
 export function subscriptionReady(provider:LoginProvider,result:AuthResult):boolean {

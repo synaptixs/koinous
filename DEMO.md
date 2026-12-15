@@ -69,24 +69,20 @@ Starting the server never registers, builds, searches or sends a model prompt by
 itself. Choose Knowledge → Load registered snapshots → All ranked results to search.
 
 This command installs pinned dependencies using `npm ci` (internet required;
-replaces node_modules on each launch), then independently checks existing
-personal/enterprise ChatGPT/Claude account logins. Unavailable providers are printed
-as **skipped** and excluded from the server's provider choices. No browser login
-opens automatically. To enable a skipped account, run `npm run setup -- login codex`
-or `npm run setup -- login claude`, complete its sign-in, and restart synqo.
-No API-key fallback, credentials copied into the project, or model prompts during
-setup. Login status confirms the method, not quota or model access. Grok stays off.
+replaces node_modules on each launch), then opens guided account setup in an
+interactive terminal. Choose OpenAI, Claude, Grok and/or Gemini and connect your
+own accounts. Existing confirmed OpenAI/Claude logins can be reused or explicitly
+reconnected. Synqo manages Grok's private isolated runtime automatically on macOS
+Apple Silicon; Gemini's pinned CLI is installed privately if needed. No manual VM
+configuration, API keys or model prompts are part of setup. See the
+[detailed account flow](#connect-your-own-accounts-with-one-launcher).
 
-| Confirmed account providers | Startup behavior |
-|---|---|
-| OpenAI and Claude | Both available; choose each participant's provider/model |
-| OpenAI only or Claude only | Other account provider skipped; choose two different models from the confirmed provider |
-| Neither | Stop with explicit login instructions; alternatively use the Ollama-only command below or `npm run demo` for mock UI |
-
-Missing CLI, status timeout/error, signed-out account and API-key login are all
-unconfirmed. Optional Ollama still requires explicit model discovery; startup does
-not verify daemon availability or sign in to Ollama. The `--openai-only` restriction
-never checks or switches to Claude. Models are not selected automatically.
+Noninteractive startup retains independent OpenAI/Claude status checks: unconfirmed
+providers are skipped, and no browser opens. Missing CLI, status timeout/error,
+signed-out account and API-key login are unconfirmed. If neither native account is
+confirmed, start in a terminal for guided setup, or use the explicit manual/Ollama
+commands below. Optional Ollama still requires explicit model discovery. The
+`--openai-only` restriction never checks or switches to Claude.
 
 Open the localhost URL printed in the terminal. Click **Load models** in each row
 and choose a model from its dropdown. No model is selected automatically. Enter an
@@ -458,3 +454,71 @@ Verification uses five-participant mock discussions, fake CLI confinement tests,
 and installed CLI version/help checks. It certifies no live Google/Grok account
 entitlement or response quality, and starts no real model discussion. Existing
 registered KGs and saved two/three-participant sessions remain supported.
+
+### Connect your own accounts with one launcher
+
+From a supported workstation checkout, run:
+
+```sh
+npm run demo:live
+```
+
+In an interactive terminal the launcher installs the pinned app dependencies, then
+asks which accounts to connect: OpenAI, Claude, Grok and/or Gemini. Choose the
+providers you want; each user signs into their own account in the provider browser
+flow. Existing confirmed OpenAI/Claude logins can be reused or explicitly replaced.
+Account setup sends no idea or model prompt. After setup, open the printed local
+URL, choose two to five participants with explicit model IDs, enter your idea and
+press **Start discussion**. One OpenAI, Claude or Gemini account can supply two
+different models. Grok supplies one participant and needs another provider.
+
+`npm run demo:live -- --connect` requests the wizard explicitly. Noninteractive
+launches retain the existing account-status checks and skip unavailable providers;
+they never silently open a browser. Legacy `--openai-only`, `--with-grok` and
+`--with-gemini` remain available. `--with-grok` now completes automatic Grok setup
+before starting the server. No setup command automatically starts a discussion.
+
+Grok setup currently supports **macOS Apple Silicon**. Other accounts retain their
+existing platform requirements (Gemini discussion confinement currently requires
+macOS). Selecting Grok downloads about 1 GiB the first time: the pinned official
+native/guest CLIs, Podman 5.8.3 package and an immutable AppleHV machine image.
+Synqo verifies their SHA256 digests and extracts the Podman runtime privately;
+it does not run package installer scripts, require sudo, change system sockets,
+or configure a system service. The runtime keeps separate Podman state, uses the
+existing read-only sandbox and exact-host network broker, and removes each owned
+VM after checks/discussions. Users do not configure a VM, image hash, binary paths
+or egress hosts. Unsupported platforms, failed checks and cache corruption stop
+explicitly without relaxing isolation or substituting another provider.
+
+Private per-user locations under `~/.local/share/synqo/` contain Grok's dedicated
+login, pinned tools and runtime, plus Gemini's private CLI/login when needed.
+OpenAI/Claude use their pinned account-login tools. Gemini uses Google OAuth through
+ACP initialize/authenticate only; no inference session is created during setup.
+All login/install children strip API keys and inherited inference switches.
+Credentials are never stored in the checkout or shared between OS users. Existing
+registered KGs, local `.env` knowledge settings and saved sessions stay in place.
+The wizard does not modify `.env`, the KG registry or Spine.
+
+Optional standalone Grok commands:
+
+```sh
+npm run demo:live -- --grok-connect # automatic tools/runtime + login + auth-only check
+npm run demo:live -- --grok-status  # local metadata only; no install/VM/network
+npm run demo:live -- --grok-login   # native browser login only
+npm run demo:live -- --grok-check   # auth-only VM check after setup
+```
+
+Grok browser login installs only the official pinned native CLI when missing and
+saves the dedicated profile. It sends no model prompt. `--grok-connect` additionally
+prepares the complete runtime and checks cached authentication in a disposable VM.
+Presence of credentials alone is not authentication. Authentication does not prove
+model entitlement, available quota or response quality. Starting an idea uses the
+selected accounts' resources; unknown usage/cost remains unknown.
+
+Advanced explicit `GROK_BUILD_*` paths/runtime/image/egress overrides remain supported
+through the launcher's allowlisted `.env` settings and process environment. Clear
+partial runtime overrides to use the automatic defaults. Explicit environment
+values take precedence, including empty values. No API keys, arbitrary auth helpers,
+endpoint overrides or inference switches are admitted from `.env`. Setup cancellation
+waits for owned runtime teardown. Cache files are never silently replaced when their
+hash differs; resolve the reported artifact problem before reconnecting.
