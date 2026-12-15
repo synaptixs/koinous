@@ -1,3 +1,4 @@
+import {requireGrokSetup,personalGrokEnvironment} from '../src/grok-setup.ts';
 import {modelDefaults} from '../src/selection.ts';
 import {geminiInstallation} from '../src/gemini.ts';
 import {createServer} from 'node:http';
@@ -13,6 +14,7 @@ export async function preparePersonalDiscussion(args:string[],run?:AuthRunner,lo
  Object.assign(process.env,{MODE:'real',KOINOUS_PROVIDERS:ollamaOnly?'ollama-local,ollama-cloud':openaiOnly?'codex':'codex,claude',KOINOUS_DISABLED_PROVIDERS:ollamaOnly?'codex,claude,grok':openaiOnly?'claude,grok,ollama-local,ollama-cloud':'grok',KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'});
  if(args[0]!=='--enable-inference'||new Set(args).size!==args.length||args.slice(1).some(arg=>!['--openai-only','--ollama-only','--with-grok','--with-gemini'].includes(arg))||(openaiOnly&&(ollamaOnly||withGrok||withGemini))||(ollamaOnly&&(withGrok||withGemini)))throw Error('Real discussions are disabled without --enable-inference. Optional: --openai-only, --ollama-only, or --with-grok and/or --with-gemini.');
  if(withGemini){geminiInstallation();log('Gemini CLI pin confirmed. Existing Google login and explicit model required; account access remains unverified. No prompt sent.');}
+ if(withGrok){Object.assign(process.env,personalGrokEnvironment());requireGrokSetup();log('Grok runtime paths and private login profile are configured; authentication remains unverified until the explicit --grok-check. No VM or prompt started at startup.');}
  const candidates:LoginProvider[]=openaiOnly?['codex']:['codex','claude'];
  const ready=ollamaOnly?{codex:false,claude:false}:await checkSubscriptions(run,candidates);
  const available=candidates.filter(provider=>ready[provider]);

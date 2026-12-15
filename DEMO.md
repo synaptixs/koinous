@@ -458,3 +458,74 @@ Verification uses five-participant mock discussions, fake CLI confinement tests,
 and installed CLI version/help checks. It certifies no live Google/Grok account
 entitlement or response quality, and starts no real model discussion. Existing
 registered KGs and saved two/three-participant sessions remain supported.
+
+### Personal Grok account setup through the launcher
+
+Grok setup uses the same local `.env` as the KG launcher, but admits only named
+Grok paths, model, runtime, image hash and approved egress hosts. Explicit process
+environment values take precedence, including an empty value used to clear a
+setting. API keys, credential contents, arbitrary auth commands, endpoint overrides
+and inference switches are never loaded from this file. Grok settings reach only
+the app server and explicit Grok setup process, never `npm ci` or other providers'
+login commands. Existing `SYNQO_KNOWLEDGE_*` settings retain their behavior.
+
+Run these as separate commands from the Synqo checkout:
+
+```sh
+npm run demo:live -- --grok-status
+npm run demo:live -- --grok-login
+npm run demo:live -- --grok-check
+npm run demo:live -- --with-grok --with-gemini
+```
+
+`--grok-status` reports missing local configuration and whether a private credential
+file exists. Presence is explicitly **not verified authentication**. It installs
+nothing, creates no VM and sends no request to Grok. `--grok-login` explicitly opens
+the pinned CLI's browser-login flow; choose your personal account there. On macOS
+arm64, its first invocation installs the official checksum-verified CLI into the
+private `~/.local/share/synqo/grok/bin` cache when absent. The default login profile
+is `~/.local/share/synqo/grok/login`, reused by status, check and server startup. The command
+uses only `login --oauth`, never a discussion prompt, then exits. The login profile
+must be private; the launcher does not print or copy credentials into this checkout's
+tracked files. `--grok-check` verifies cached authentication in a disposable managed
+VM through the existing initialize/authenticate-only path, then waits for cleanup.
+It never creates an inference session or sends a prompt. Cancellation waits for the
+owned VM's bounded teardown. None of these setup actions starts the app, runs
+`npm ci`, or silently signs into another provider.
+
+Configure the following non-secret settings locally. Values must be literal
+absolute paths; `.env` does not expand `$HOME` or other shell variables:
+
+```dotenv
+# Optional overrides for the default private binary/profile:
+# GROK_BUILD_BINARY=/absolute/path/to/pinned/macos-arm64/grok
+# GROK_BUILD_AUTH_HOME=/absolute/path/to/private/grok-login-profile
+# Existing approved managed VM artifacts, needed for check/discussion:
+GROK_BUILD_RUNTIME=managed-vm
+GROK_BUILD_PODMAN=/absolute/path/to/podman
+GROK_BUILD_LINUX_BINARY=/absolute/path/to/pinned/linux-arm64/grok
+GROK_BUILD_VM_IMAGE=/absolute/path/to/approved/applehv-image
+GROK_BUILD_VM_IMAGE_SHA256=REPLACE_WITH_VERIFIED_IMAGE_SHA256
+GROK_BUILD_EGRESS_HOSTS='["replace-with-approved-host.example"]'
+```
+
+The paths, hash and hosts above are placeholders, not a runnable configuration.
+The native login binary must match Synqo's published 1.0.70 SHA256; no ambient or
+newer CLI is substituted. The download uses a fixed official HTTPS artifact URL,
+rejects redirects, bounds compressed/decompressed sizes, and verifies the pinned
+hash before writing an executable. Existing files are never overwritten. Login creates the dedicated profile with mode 0700 and
+requires a private `auth.json`. Install the approved binaries/image and configure
+actual approved hosts using the [Grok runtime reference](REFERENCE.md#grok-build-subscription-adapter-inference-requires-explicit-opt-in).
+Status/check/server startup never download binaries or images. The login action
+only installs the pinned native CLI; approved VM artifacts remain operator-supplied.
+Setup does not guess egress destinations, modify another VM or
+relax isolation. An operator-provisioned `GROK_BUILD_RUNTIME=vm` configuration is
+still forwarded, including `GROK_BUILD_VM`; use its existing authentication preflight
+from the reference rather than `--grok-check`.
+
+`--with-grok` now rejects incomplete runtime/profile configuration before startup
+with instructions to run the setup commands, rather than exposing an unusable
+connection. Configured paths and credential presence still do not establish current
+account/model entitlement. After the explicit check succeeds, start the server,
+select your participants/models, and use Start discussion only when you intend to
+send prompts. Setup and verification of the launcher do not authorize that action.
