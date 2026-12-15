@@ -25,7 +25,7 @@ test('explicit Grok setup actions bypass installs and server/inference startup; 
 });
 test('readiness reports missing fields without reflecting private values and never equates a credential file with verified authentication',t=>{
  const {env,root}=fixture(t);assert.equal(grokSetupStatus(env).configured,true);assert.equal(grokSetupStatus(env).credentialPresent,true);assert.equal(grokSetupStatus(env).authentication,'not-verified');assert.doesNotThrow(()=>requireGrokSetup(env));assert.deepEqual(vmConfig(env).egressHosts,['grok.com']);assert.equal(vmConfig(env).binary,env.GROK_BUILD_LINUX_BINARY);
- for(const edit of [{GROK_BUILD_VM_IMAGE_SHA256:'SECRET'},{GROK_BUILD_EGRESS_HOSTS:'["*"]'},{GROK_BUILD_PODMAN:'SECRET'}]){const status=grokSetupStatus({...env,...edit});assert.equal(status.configured,false);assert.doesNotMatch(JSON.stringify(status),/SECRET/);assert.throws(()=>requireGrokSetup({...env,...edit}),/grok-status/);}
+ for(const edit of [{GROK_BUILD_RUNTIME:'SECRET'},{GROK_BUILD_VM_IMAGE_SHA256:'SECRET'},{GROK_BUILD_EGRESS_HOSTS:'["*"]'},{GROK_BUILD_PODMAN:'SECRET'}]){const status=grokSetupStatus({...env,...edit});assert.equal(status.configured,false);assert.doesNotMatch(JSON.stringify(status),/SECRET/);assert.throws(()=>requireGrokSetup({...env,...edit}),/grok-status/);}
  chmodSync(join(root,'auth/auth.json'),0o644);assert.equal(grokSetupStatus(env).credentialPresent,false);assert.throws(()=>requireGrokSetup(env),/grok-login/);
 });
 test('login and authentication check are separate, cancellable actions with no app/model dispatch and no raw credential output',async t=>{
@@ -47,8 +47,8 @@ test('pinned official login command supports the forced browser flag without log
 
 test('cancelling explicit setup waits for owned cleanup longer than the generic child grace',async t=>{
  const {root}=fixture(t),ready=join(root,'ready'),cleaned=join(root,'cleaned'),abort=new AbortController();
- const code=`const fs=require('node:fs');process.on('SIGTERM',()=>setTimeout(()=>{fs.writeFileSync(${JSON.stringify(cleaned)},'done');process.exit(0)},1200));fs.writeFileSync(${JSON.stringify(ready)},'ready');setInterval(()=>{},1000);`;
- const pending=runDemoCommand({file:process.execPath,args:['-e',code],capture:true,timeoutMs:10000,purpose:'grok-setup'},abort.signal);const deadline=Date.now()+5000;
+ const code=`const fs=require('node:fs');process.on('SIGTERM',()=>setTimeout(()=>{fs.writeFileSync(process.argv[2],'done');process.exit(0)},1200));fs.writeFileSync(process.argv[1],'ready');setInterval(()=>{},1000);`;
+ const pending=runDemoCommand({file:process.execPath,args:['-e',code,ready,cleaned],capture:true,timeoutMs:10000,purpose:'grok-setup'},abort.signal);const deadline=Date.now()+5000;
  while(!existsSync(ready)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));assert.ok(existsSync(ready));abort.abort();await assert.rejects(pending,/stopped/);assert.ok(existsSync(cleaned));
 });
 
@@ -68,7 +68,7 @@ test('verified official archive installs atomically into a private cache and pro
 
 test('browser-login runner uses only the private profile and cleans its workspace after success and cancellation',async t=>{
  const {root,env}=fixture(t),observed=join(root,'observed'),ready=join(root,'login-ready');const before=process.env.XAI_API_KEY;process.env.XAI_API_KEY='NEVER_FORWARD';t.after(()=>{if(before===undefined)delete process.env.XAI_API_KEY;else process.env.XAI_API_KEY=before;});
- const code=`require('node:fs').writeFileSync(${JSON.stringify(observed)},JSON.stringify({cwd:process.cwd(),profile:process.env.GROK_HOME,key:process.env.XAI_API_KEY,live:process.env.KOINOUS_ENABLE_INFERENCE,grok:process.env.GROK_BUILD_ENABLE_INFERENCE}));`;
- assert.equal(await runGrokLogin({file:process.execPath,args:['-e',code],home:env.GROK_BUILD_AUTH_HOME},new AbortController().signal),0);const data=JSON.parse(readFileSync(observed,'utf8'));assert.equal(data.key,undefined);assert.equal(data.profile,env.GROK_BUILD_AUTH_HOME);assert.equal(data.live,'0');assert.equal(data.grok,'0');assert.equal(existsSync(data.cwd),false);
- const abort=new AbortController(),pending=runGrokLogin({file:process.execPath,args:['-e',`require('node:fs').writeFileSync(${JSON.stringify(ready)},process.cwd());setInterval(()=>{},1000);`],home:env.GROK_BUILD_AUTH_HOME},abort.signal);const deadline=Date.now()+5000;while(!existsSync(ready)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));assert.ok(existsSync(ready));abort.abort();await assert.rejects(pending,/cancelled/);assert.equal(existsSync(readFileSync(ready,'utf8')),false);
+ const code=`require('node:fs').writeFileSync(process.argv[1],JSON.stringify({cwd:process.cwd(),profile:process.env.GROK_HOME,key:process.env.XAI_API_KEY,live:process.env.KOINOUS_ENABLE_INFERENCE,grok:process.env.GROK_BUILD_ENABLE_INFERENCE}));`;
+ assert.equal(await runGrokLogin({file:process.execPath,args:['-e',code,observed],home:env.GROK_BUILD_AUTH_HOME},new AbortController().signal),0);const data=JSON.parse(readFileSync(observed,'utf8'));assert.equal(data.key,undefined);assert.equal(data.profile,env.GROK_BUILD_AUTH_HOME);assert.equal(data.live,'0');assert.equal(data.grok,'0');assert.equal(existsSync(data.cwd),false);
+ const abort=new AbortController(),pending=runGrokLogin({file:process.execPath,args:['-e',`require('node:fs').writeFileSync(process.argv[1],process.cwd());setInterval(()=>{},1000);`,ready],home:env.GROK_BUILD_AUTH_HOME},abort.signal);const deadline=Date.now()+5000;while(!existsSync(ready)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));assert.ok(existsSync(ready));abort.abort();await assert.rejects(pending,/cancelled/);assert.equal(existsSync(readFileSync(ready,'utf8')),false);
 });

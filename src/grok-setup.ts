@@ -39,7 +39,7 @@ function privateAuthFile(home:string){
 export function grokSetupStatus(source:NodeJS.ProcessEnv=process.env){
  const env=personalGrokEnvironment(source);const missing:string[]=[];
  if((env.GROK_TRANSPORT||'build')!=='build')missing.push('GROK_TRANSPORT=build');
- const runtime=env.GROK_BUILD_RUNTIME||'managed-vm';
+ const runtime=!env.GROK_BUILD_RUNTIME||env.GROK_BUILD_RUNTIME==='managed-vm'?'managed-vm':env.GROK_BUILD_RUNTIME==='vm'?'vm':'unsupported';
  if(!['managed-vm','vm'].includes(runtime))missing.push('GROK_BUILD_RUNTIME=managed-vm (or configured vm)');
  const names=runtime==='vm'?['GROK_BUILD_AUTH_HOME','GROK_BUILD_PODMAN']:pathNames;
  for(const name of names){const path=env[name];if(!path||!isAbsolute(path)||!existsSync(path))missing.push(name+' (existing absolute path)');}
