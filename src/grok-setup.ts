@@ -8,6 +8,7 @@ import {GROK_BUILD_SHA256,GROK_BUILD_VERSION,buildEnvironment} from './grok-buil
 import {grokEgressHosts} from './grok-egress-config.ts';
 import {GrokVMLifecycle,vmConfig} from './grok-vm-lifecycle.ts';
 import {authenticationPreflight,authenticationOnlySpawn} from '../scripts/grok-managed-auth-preflight.ts';
+import {personalRuntimePaths,GROK_MACHINE_IMAGE,GROK_PERSONAL_HOSTS,installPersonalGrokRuntime} from './grok-runtime-install.ts';
 // Paths and deployment configuration only. Never admit API keys, credential values,
 // arbitrary auth helpers, endpoint overrides or inference switches from .env.
 export const GROK_SETUP_SETTINGS=['GROK_TRANSPORT','GROK_BUILD_RUNTIME','GROK_BUILD_BINARY','GROK_BUILD_AUTH_HOME','GROK_BUILD_PODMAN','GROK_BUILD_LINUX_BINARY','GROK_BUILD_VM_IMAGE','GROK_BUILD_VM_IMAGE_SHA256','GROK_BUILD_VM','GROK_BUILD_EGRESS_HOSTS','GROK_BUILD_MODEL'] as const;
@@ -15,7 +16,8 @@ const pathNames=['GROK_BUILD_AUTH_HOME','GROK_BUILD_PODMAN','GROK_BUILD_LINUX_BI
 export function personalGrokEnvironment(source:NodeJS.ProcessEnv=process.env):NodeJS.ProcessEnv{
  const home=source.HOME??homedir();if(!isAbsolute(home))throw Error('Grok personal setup requires an absolute user home.');
  const base=join(home,'.local','share','synqo','grok');
- return {...source,GROK_BUILD_BINARY:source.GROK_BUILD_BINARY??join(base,'bin','grok-'+GROK_BUILD_VERSION),GROK_BUILD_AUTH_HOME:source.GROK_BUILD_AUTH_HOME??join(base,'login')};
+ const runtime=personalRuntimePaths(base);
+ return {...source,GROK_BUILD_BINARY:source.GROK_BUILD_BINARY??join(base,'bin','grok-'+GROK_BUILD_VERSION),GROK_BUILD_AUTH_HOME:source.GROK_BUILD_AUTH_HOME??join(base,'login'),GROK_BUILD_RUNTIME:source.GROK_BUILD_RUNTIME??'managed-vm',GROK_BUILD_PODMAN:source.GROK_BUILD_PODMAN??runtime.podman,GROK_BUILD_LINUX_BINARY:source.GROK_BUILD_LINUX_BINARY??runtime.binary,GROK_BUILD_VM_IMAGE:source.GROK_BUILD_VM_IMAGE??runtime.image,GROK_BUILD_VM_IMAGE_SHA256:source.GROK_BUILD_VM_IMAGE_SHA256??GROK_MACHINE_IMAGE.sha256,GROK_BUILD_EGRESS_HOSTS:source.GROK_BUILD_EGRESS_HOSTS??JSON.stringify(GROK_PERSONAL_HOSTS)};
 }
 export const GROK_LOGIN_URL='https://x.ai/cli/grok-'+GROK_BUILD_VERSION+'-macos-aarch64.gz';
 export async function installPersonalGrokBinary(destination:string,signal:AbortSignal,fetcher:typeof fetch=fetch){
@@ -52,7 +54,7 @@ export function grokSetupStatus(source:NodeJS.ProcessEnv=process.env){
 }
 export function requireGrokSetup(env:NodeJS.ProcessEnv=process.env){
  const status=grokSetupStatus(env);
- if(!status.configured||!status.credentialPresent)throw Error('Grok setup is incomplete. Run npm run demo:live -- --grok-status, configure the reported prerequisites, then --grok-login and --grok-check. No VM or model prompt was started.');
+ if(!status.configured||!status.credentialPresent)throw Error('Grok setup is incomplete. Run npm run demo:live -- --grok-status for details, then --grok-connect to install the private runtime and connect your account automatically. Clear partial advanced runtime overrides to use automatic setup. No model prompt was started.');
  return status;
 }
 export function grokLoginCommand(source:NodeJS.ProcessEnv=process.env){
@@ -75,9 +77,16 @@ export const runGrokLogin:GrokLoginRunner=async(command,signal)=>{
   child.once('close',code=>{clearTimeout(timer);clearTimeout(force);signal.removeEventListener('abort',stop);kill('SIGKILL');if(failed)reject(Error('Grok browser login was cancelled, failed to launch or timed out.'));else resolve(code??1);});
  });}finally{rmSync(workspace,{recursive:true,force:true});}
 };
-export async function personalGrokSetup(action:string,signal:AbortSignal,options:{env?:NodeJS.ProcessEnv;login?:GrokLoginRunner;command?:typeof grokLoginCommand;check?:()=>Promise<void>}={}){
+export async function personalGrokSetup(action:string,signal:AbortSignal,options:{env?:NodeJS.ProcessEnv;login?:GrokLoginRunner;command?:typeof grokLoginCommand;check?:()=>Promise<void>;install?:(base:string,signal:AbortSignal)=>Promise<unknown>;log?:(message:string)=>void}={}){
  const source=options.env??process.env,env=personalGrokEnvironment(source);signal.throwIfAborted();
  if(action==='status')return grokSetupStatus(env);
+ if(action==='connect'){
+  // Advanced operator overrides remain explicit. Default setup owns every artifact.
+  const override=['GROK_BUILD_PODMAN','GROK_BUILD_LINUX_BINARY','GROK_BUILD_VM_IMAGE','GROK_BUILD_VM_IMAGE_SHA256'].some(k=>source[k]!==undefined);
+  if(!override)await (options.install??((base,signal)=>installPersonalGrokRuntime(base,signal,{log:options.log})))(join(source.HOME??homedir(),'.local/share/synqo/grok'),signal);
+  if(!privateAuthFile(env.GROK_BUILD_AUTH_HOME!))await personalGrokSetup('login',signal,options);
+  return personalGrokSetup('check',signal,{...options,env});
+ }
  if(action==='login'){
   if(!env.GROK_BUILD_AUTH_HOME||!isAbsolute(env.GROK_BUILD_AUTH_HOME)||!env.GROK_BUILD_BINARY||!isAbsolute(env.GROK_BUILD_BINARY))throw Error('Grok login requires absolute binary and profile paths; run --grok-status.');
   if(!options.command&&source.GROK_BUILD_BINARY===undefined&&!existsSync(env.GROK_BUILD_BINARY!))await installPersonalGrokBinary(env.GROK_BUILD_BINARY!,signal);

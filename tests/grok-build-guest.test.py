@@ -6,6 +6,9 @@ import shutil
 from pathlib import Path
 import tempfile
 import unittest
+import runpy
+import contextlib
+import io
 from unittest.mock import patch, Mock
 
 spec = importlib.util.spec_from_file_location('guest', Path(__file__).parents[1] / 'scripts/runtime/grok-build-guest.py')
@@ -17,6 +20,20 @@ egress_spec.loader.exec_module(egress)
 
 
 class GuestTests(unittest.TestCase):
+    def test_infrastructure_probe_accepts_current_guest_relay_contract(self):
+        # Run the shipped probe against a guest boundary fake, without namespaces or I/O.
+        fake = Mock()
+        child = Mock(returncode=0)
+        child.communicate.return_value = (b'{"isolated":true}', b'')
+        def run(envelope, launch):
+            self.assertEqual(base64.b64decode(envelope['auth']), b'{"token":"synthetic-offline-fixture"}')
+            fake.relay(child, 10, None)
+        fake.run.side_effect = run
+        with patch('importlib.util.spec_from_file_location'), patch('importlib.util.module_from_spec', return_value=fake), patch('os.readlink', return_value='net:[fixture]'), contextlib.redirect_stdout(io.StringIO()) as output:
+            runpy.run_path(str(Path(__file__).parents[1] / 'scripts/runtime/grok-sandbox-probe.py'))
+        self.assertEqual(output.getvalue().strip(), '{"isolated":true}')
+        fake.run.assert_called_once()
+
     def exercise(self, failure=None, launch_failure=False, wait_failure=False, kill_failure=False, delete_failure=False, restricted=False):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / 'grok'

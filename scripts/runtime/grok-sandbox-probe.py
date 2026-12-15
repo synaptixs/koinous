@@ -21,7 +21,7 @@ def launch(args,**kwargs):
  args=args[:at]+['/usr/bin/python3','-c','PARENT_NETWORK='+repr(parent_network)+'\n'+probe]
  kwargs['stderr']=subprocess.PIPE
  return subprocess.Popen(args,**kwargs)
-def relay(child,duration):
+def relay(child,duration,broker=None):
  out,err=child.communicate(timeout=10)
  if child.returncode:raise RuntimeError('sandbox probe failed')
  print(out.decode().strip())

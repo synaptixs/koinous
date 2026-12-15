@@ -60,7 +60,7 @@ the intended account and model availability before starting a discussion.
 Choose **one** command from the project folder. Stop an existing demo with
 **Ctrl+C** before starting live mode.
 
-**Available ChatGPT/Codex and/or Claude accounts — personal or enterprise:**
+**Connect your own OpenAI, Claude, Grok and/or Gemini accounts:**
 
 ```sh
 npm run demo:live
@@ -72,25 +72,27 @@ npm run demo:live
 npm run demo:live -- --openai-only
 ```
 
-The launcher installs pinned dependencies using `npm ci` (internet required),
-checks each provider account independently, and skips unavailable providers without
-opening browser login. A missing CLI, failed status check or unconfirmed subscription
-does not block another signed-in provider. Only confirmed account providers appear
-in the picker; optional Ollama discovery remains explicit.
+The launcher installs pinned dependencies using `npm ci` (internet required), then
+opens guided account setup in an interactive terminal. Choose your providers and
+complete their account sign-in. Existing confirmed OpenAI/Claude accounts can be
+reused or reconnected. Grok's private runtime is downloaded and configured
+automatically on macOS Apple Silicon; Gemini's pinned CLI is installed privately
+when needed. No manual VM setup or API key is required. Setup sends no model prompts.
+Noninteractive launches retain native account checks and skip unavailable providers.
 
 Existing local KGs can be reused on every launch: save the absolute pinned runtime
 and registry paths as `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` in the
 project's ignored `.env` (see `.env.example`). `demo:live` reads only the
-`SYNQO_KNOWLEDGE_*` settings listed there, for its app server only; explicit shell
+`SYNQO_KNOWLEDGE_*` settings listed there for its app server, plus an allowlist of
+advanced Grok runtime settings for its server/setup children; explicit shell
 settings take precedence. Keep runtime, registry and immutable snapshots in durable
 storage outside the checkout. No temporary harness, re-registration or model call
 is needed. In Knowledge, load registered snapshots and choose All ranked results.
 
-1. If no provider is signed in, startup prints the explicit setup commands. Run
-   `npm run setup -- login codex` and/or `npm run setup -- login claude` for the
-   accounts you want, complete the browser flow, then rerun the launcher. One is
-   enough: select two different model IDs from that provider. Models remain blank
-   until you choose them. `--openai-only` checks only Codex.
+1. In the terminal wizard, choose the providers you want and sign into your own
+   accounts. An OpenAI, Claude or Gemini account can supply two different models;
+   Grok needs another provider. Use `-- --connect` to request the wizard explicitly.
+   `--openai-only` retains the existing account-check-only path.
 2. Open the localhost URL printed in the terminal.
 3. In each participant row, click **Load models**, then choose from the **Model**
    dropdown. No model is preselected; starting requires a choice for every row.
@@ -121,7 +123,7 @@ restart synqo to make it selectable.
 - Different requested model IDs can be aliases; distinct underlying models are not guaranteed.
 - Missing cost information stays **unknown**, rather than being treated as zero or an invoice.
 
-Follow [the live setup guide](DEMO.md#personal-or-enterprise-accounts-for-real-discussions)
+Follow [the account setup guide](DEMO.md#connect-your-own-accounts-with-one-launcher)
 for account setup and manual controls. Advanced Grok runtime instructions are in the
 [engineering reference](REFERENCE.md#grok-build-subscription-adapter-inference-requires-explicit-opt-in).
 

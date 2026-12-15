@@ -26,7 +26,7 @@ test('explicit Grok setup actions bypass installs and server/inference startup; 
 test('readiness reports missing fields without reflecting private values and never equates a credential file with verified authentication',t=>{
  const {env,root}=fixture(t);assert.equal(grokSetupStatus(env).configured,true);assert.equal(grokSetupStatus(env).credentialPresent,true);assert.equal(grokSetupStatus(env).authentication,'not-verified');assert.doesNotThrow(()=>requireGrokSetup(env));assert.deepEqual(vmConfig(env).egressHosts,['grok.com']);assert.equal(vmConfig(env).binary,env.GROK_BUILD_LINUX_BINARY);
  for(const edit of [{GROK_BUILD_RUNTIME:'SECRET'},{GROK_BUILD_VM_IMAGE_SHA256:'SECRET'},{GROK_BUILD_EGRESS_HOSTS:'["*"]'},{GROK_BUILD_PODMAN:'SECRET'}]){const status=grokSetupStatus({...env,...edit});assert.equal(status.configured,false);assert.doesNotMatch(JSON.stringify(status),/SECRET/);assert.throws(()=>requireGrokSetup({...env,...edit}),/grok-status/);}
- chmodSync(join(root,'auth/auth.json'),0o644);assert.equal(grokSetupStatus(env).credentialPresent,false);assert.throws(()=>requireGrokSetup(env),/grok-login/);
+ chmodSync(join(root,'auth/auth.json'),0o644);assert.equal(grokSetupStatus(env).credentialPresent,false);assert.throws(()=>requireGrokSetup(env),/grok-connect/);
 });
 test('login and authentication check are separate, cancellable actions with no app/model dispatch and no raw credential output',async t=>{
  const {env}=fixture(t);const events:string[]=[];

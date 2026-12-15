@@ -243,6 +243,17 @@ Timeouts and transport failures with no final usage mark spending incomplete. Pa
 
 References: [OpenAI Codex SDK](https://learn.chatgpt.com/docs/codex-sdk), [Claude Agent SDK types](https://code.claude.com/docs/en/agent-sdk/typescript), [xAI Responses](https://docs.x.ai/developers/rest-api-reference/inference/responses), [xAI cost units](https://docs.x.ai/developers/cost-tracking). Installed SDK declarations are checked by the TypeScript gate. These checks do not establish live service compatibility.
 
+## Guided local account onboarding
+
+The current interactive `npm run demo:live` flow lets each user select their own
+OpenAI, Claude, Grok and/or Gemini accounts before app startup. Grok runtime artifacts,
+verified image and private Podman configuration are automatic on macOS Apple Silicon;
+no manual VM setup is required. Gemini's pinned CLI and Google OAuth profile are
+also managed by the guided flow. [Current user guide](DEMO.md#connect-your-own-accounts-with-one-launcher)
+covers defaults, limits, cancellation and advanced overrides. The native-host and
+operator-VM investigations below are retained as historical implementation evidence;
+the launcher uses the isolated managed path, not a relaxed native sandbox.
+
 ## Grok Build subscription adapter (inference requires explicit opt-in)
 
 `GROK_TRANSPORT=build` is now the application default and only supported real-mode transport. Participant ID remains `grok`. Build requires `GROK_BUILD_ENABLE_INFERENCE=1` explicitly for authorized model runs; this task did not enable it.
