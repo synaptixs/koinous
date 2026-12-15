@@ -503,6 +503,26 @@ Credentials are never stored in the checkout or shared between OS users. Existin
 registered KGs, local `.env` knowledge settings and saved sessions stay in place.
 The wizard does not modify `.env`, the KG registry or Spine.
 
+To verify Gemini separately after Google sign-in, run:
+
+```sh
+npm run demo:live -- --gemini-check
+```
+
+Success prints `"authentication": "passed"`, `"browserLoginStarted": false` and
+`"inferencePerformed": false`, then exits with code 0. Failure exits nonzero with
+`"authentication": "not-verified"`; reconnect Google through the wizard and retry.
+The check uses the same pinned CLI and cached credential source as inference,
+copies only approved login files into a disposable private profile, and performs
+ACP initialize/authenticate only. No model session or prompt is sent. Browser
+launch is disabled, the authentication deadline is 30 seconds, and the temporary
+profile is deleted after the owned process closes, including on cancellation.
+Any token refresh affects the disposable copy; original login files stay unchanged.
+No installation, account wizard, VM or app server starts. The command can run while
+the app is open. Authentication does not certify model entitlement or available quota.
+Advanced explicit `GEMINI_CLI_PATH` and `GEMINI_AUTH_HOME` environment settings are
+honored; these paths are never accepted as credential contents or model API keys.
+
 Optional standalone Grok commands:
 
 ```sh

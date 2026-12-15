@@ -7,10 +7,10 @@ import {parseEnv} from 'node:util';
 import type {AuthResult} from '../src/subscription-setup.ts';
 import {subscriptionEnvironment} from '../src/provider-config.ts';
 
-export type DemoCommand={file:string;args:string[];capture:boolean;timeoutMs:number;purpose?:'server'|'grok-setup'};
+export type DemoCommand={file:string;args:string[];capture:boolean;timeoutMs:number;purpose?:'server'|'grok-setup'|'gemini-setup'};
 export type DemoRunner=(command:DemoCommand,signal:AbortSignal)=>Promise<AuthResult>;
 const root=fileURLToPath(new URL('../',import.meta.url));
-const extraProviderSettings=['GEMINI_CLI_PATH','GEMINI_MODEL'] as const;
+const extraProviderSettings=['GEMINI_CLI_PATH','GEMINI_MODEL','GEMINI_AUTH_HOME'] as const;
 const knowledgeSettings=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR','SYNQO_KNOWLEDGE_EMBED_MODEL','SYNQO_KNOWLEDGE_MODEL_DIR','SYNQO_KNOWLEDGE_VECTOR_DIR'] as const;
 // Read only named local settings for their owning child process.
 // Never load .env into process.env or admit credential values/inference switches.
@@ -32,7 +32,8 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   if(command.purpose==='server'&&process.env.BRAVE_SEARCH_API_KEY)Object.assign(env,{BRAVE_SEARCH_API_KEY:process.env.BRAVE_SEARCH_API_KEY});
   // Knowledge configuration belongs only to the app server, never install/auth children.
   if(command.purpose==='server'||command.purpose==='grok-setup')Object.assign(env,localGrokEnvironment(root));
-  if(command.purpose==='server'){Object.assign(env,localKnowledgeEnvironment(root));for(const key of extraProviderSettings)if(process.env[key])Object.assign(env,{[key]:process.env[key]});}
+  if(command.purpose==='server')Object.assign(env,localKnowledgeEnvironment(root));
+  if(command.purpose==='server'||command.purpose==='gemini-setup')for(const key of extraProviderSettings)if(process.env[key])Object.assign(env,{[key]:process.env[key]});
   // PORT is an optional launcher setting.
   if(process.env.PORT)Object.assign(env,{PORT:process.env.PORT});
   if(command.purpose==='server'&&process.env.npm_execpath)Object.assign(env,{SYNQO_SETUP_NPM_CLI:process.env.npm_execpath});
@@ -40,7 +41,7 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   let stdout='',stderr='',bytes=0,failed=false;
   let killTimer:ReturnType<typeof setTimeout>|undefined;
   // A managed setup can need up to150s for credential checks, stop, removal and inventory.
-  const stop=()=>{failed=true;child.kill('SIGTERM');killTimer??=setTimeout(()=>child.kill('SIGKILL'),command.purpose==='grok-setup'||command.purpose==='server'&&command.args.some(a=>a==='--connect'||a==='--with-grok')?180000:command.timeoutMs===0?10000:1000);};
+  const stop=()=>{failed=true;child.kill('SIGTERM');killTimer??=setTimeout(()=>child.kill('SIGKILL'),command.purpose==='grok-setup'||command.purpose==='server'&&command.args.some(a=>a==='--connect'||a==='--with-grok')?180000:command.purpose==='gemini-setup'||command.timeoutMs===0?10000:1000);};
   signal.addEventListener('abort',stop,{once:true});
   const timer=command.timeoutMs?setTimeout(stop,command.timeoutMs):undefined;
   const collect=(kind:'stdout'|'stderr',chunk:Buffer)=>{bytes+=chunk.length;if(bytes>65536){stop();return;}if(kind==='stdout')stdout+=chunk;else stderr+=chunk;};
@@ -52,16 +53,18 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
 }
 export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:AbortSignal;log?:(s:string)=>void;npmPath?:string;nodeVersion?:string;interactive?:boolean}={}){
  const log=options.log??console.log,run=options.run??runDemoCommand,signal=options.signal??new AbortController().signal;
- if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies and opens guided account setup in an interactive terminal. Choose OpenAI, Claude, Grok and/or Gemini; reuse or connect your own accounts, then use the live UI. No model prompt until Start discussion. Grok downloads its verified private runtime automatically on macOS Apple Silicon; no manual VM configuration. Gemini CLI is installed privately when needed. Registered KGs and saved sessions are preserved. Noninteractive startup checks existing OpenAI/Claude logins and skips unavailable providers. Use -- --connect to request the wizard explicitly, -- --grok-connect for automatic Grok setup only, -- --grok-login for browser login only, -- --grok-status for metadata, or -- --grok-check for authentication-only VM verification after setup. Legacy -- --openai-only and -- --with-grok --with-gemini remain available. Requires Node 22.16+ and internet for installation. Ctrl+C cancels setup or stops the server.');return;}
+ if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies and opens guided account setup in an interactive terminal. Choose OpenAI, Claude, Grok and/or Gemini; reuse or connect your own accounts, then use the live UI. No model prompt until Start discussion. Grok downloads its verified private runtime automatically on macOS Apple Silicon; no manual VM configuration. Gemini CLI is installed privately when needed. Registered KGs and saved sessions are preserved. Noninteractive startup checks existing OpenAI/Claude logins and skips unavailable providers. Use -- --connect to request the wizard explicitly, -- --grok-connect for automatic Grok setup only, -- --grok-login for browser login only, -- --grok-status for metadata, -- --grok-check for authentication-only VM verification, or -- --gemini-check for cached Google authentication without login or a model prompt. Legacy -- --openai-only and -- --with-grok --with-gemini remain available. Requires Node 22.16+ and internet for installation. Ctrl+C cancels setup or stops the server.');return;}
  const grokAction=args.length===1&&['--grok-status','--grok-login','--grok-check','--grok-connect'].includes(args[0])?args[0].slice(7):undefined;
+ const geminiCheck=args.length===1&&args[0]==='--gemini-check';
  const openaiOnly=args.includes('--openai-only');
- if(!grokAction&&(new Set(args).size!==args.length||args.some(arg=>!['--openai-only','--with-grok','--with-gemini','--connect'].includes(arg))||(openaiOnly||args.includes('--connect'))&&args.length>1))throw Error('Use npm run demo:live, -- --connect, -- --openai-only, -- --with-grok --with-gemini, -- --grok-status, -- --grok-login, -- --grok-check, -- --grok-connect, or -- --help.');
+ if(!grokAction&&!geminiCheck&&(new Set(args).size!==args.length||args.some(arg=>!['--openai-only','--with-grok','--with-gemini','--connect'].includes(arg))||(openaiOnly||args.includes('--connect'))&&args.length>1))throw Error('Use npm run demo:live, -- --connect, -- --openai-only, -- --with-grok --with-gemini, -- --grok-status, -- --grok-login, -- --grok-check, -- --grok-connect, -- --gemini-check, or -- --help.');
  const [major,minor]=(options.nodeVersion??process.versions.node).split('.').map(Number);
  if(!Number.isInteger(major)||major<22||(major===22&&minor<16))throw Error('Install Node.js 22.16 or newer (with npm), then retry.');
  const npmPath=options.npmPath??process.env.npm_execpath;
  if(!npmPath)throw Error('Start with npm run demo:live so the installed npm CLI can be located.');
  const step=async(command:DemoCommand)=>{signal.throwIfAborted();const result=await run(command,signal);signal.throwIfAborted();return result;};
  if(grokAction){const result=await step({file:process.execPath,args:['--experimental-strip-types','scripts/grok-personal-setup.ts',grokAction],capture:false,timeoutMs:grokAction==='status'?30000:1800000,purpose:'grok-setup'});if(result.code!==0)throw Error('Grok '+grokAction+' did not complete. Follow the setup message above; no model prompt was sent.');return;}
+ if(geminiCheck){const result=await step({file:process.execPath,args:['--experimental-strip-types','scripts/gemini-auth-check.ts'],capture:false,timeoutMs:45000,purpose:'gemini-setup'});if(result.code!==0)throw Error('Gemini authentication was not verified. Follow the check message above; no model prompt was sent.');return;}
  log('Installing pinned dependencies with npm ci. Existing node_modules will be replaced. Grok off; inference disabled during setup.');
  if((await step({file:process.execPath,args:[npmPath,'ci','--include=dev','--include=optional'],capture:false,timeoutMs:600000})).code!==0)throw Error('Dependency installation failed. Check internet/registry access, then rerun npm run demo:live.');
  // The guarded server owns status checks and the available-provider roster.
