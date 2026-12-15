@@ -14,26 +14,47 @@ function environment(t:test.TestContext){const before={...process.env};t.after((
 test('account selection supports every cloud provider and refuses invalid or insufficient rosters before setup',()=>{
  assert.deepEqual(accountSelection('OpenAI, claude, grok, gemini'),['codex','claude','grok','gemini']);
  assert.deepEqual(accountSelection('gemini'),['gemini']);
+ assert.deepEqual(accountSelection('1,3,4'),['codex','grok','gemini']);
+ assert.deepEqual(accountSelection('OpenAI (ChatGPT),Google Gemini'),['codex','gemini']);
+ assert.deepEqual(accountSelection('all'),['codex','claude','grok','gemini']);
  for(const input of ['grok','openai,codex','grok,api','',',','openai;prompt'])assert.throws(()=>accountSelection(input));
+});
+test('Enter visibly selects all four providers and confirms them before any account work',async()=>{
+ const events:string[]=[],logs:string[]=[];let questions=0;
+ const selected=await connectAccounts(new AbortController().signal,{ask:async question=>{
+  questions++;
+  if(question.startsWith('Accounts to connect')){
+   for(const label of ['1. OpenAI (ChatGPT)','2. Claude','3. Grok','4. Google Gemini'])assert.ok(logs.some(s=>s.includes(label)));
+   assert.match(question,/all four/);return '';
+  }
+  if(question.startsWith('Connect these')){assert.deepEqual(events,[]);assert.ok(logs.includes('Selected: OpenAI (ChatGPT), Claude, Grok, Google Gemini'));assert.ok(logs.includes('Skipped: none'));return '';}
+  return 'n';
+ },auth:async(p,action)=>{events.push(p+':'+action);return {...ok,stdout:p==='codex'?'Logged in using ChatGPT':'{"loggedIn":true,"authMethod":"claude.ai"}'};},grok:async()=>{events.push('grok:connect');},gemini:async()=>{events.push('gemini:connect');},log:s=>logs.push(s)});
+ assert.deepEqual(selected,['codex','claude','grok','gemini']);assert.deepEqual(events,['codex:status','claude:status','grok:connect','gemini:connect']);assert.equal(questions,4);
+});
+test('declining the default lets users choose a subset, with skipped accounts explicit and untouched',async()=>{
+ const answers=['','n','4','yes'],events:string[]=[],logs:string[]=[];
+ const selected=await connectAccounts(new AbortController().signal,{ask:async()=>{assert.deepEqual(events,[]);return answers.shift()!;},auth:async()=>{throw Error('unselected native account');},grok:async()=>{throw Error('unselected Grok account');},gemini:async()=>{events.push('gemini:connect');},log:s=>logs.push(s)});
+ assert.deepEqual(selected,['gemini']);assert.deepEqual(events,['gemini:connect']);assert.ok(logs.includes('Selected: Google Gemini'));assert.ok(logs.includes('Skipped: OpenAI (ChatGPT), Claude, Grok'));assert.equal(answers.length,0);
 });
 test('fresh users connect only their chosen accounts and never dispatch an idea during onboarding',async()=>{
  const events:string[]=[],logged=new Set<string>();
  const auth:AuthRunner=async(p,action,signal)=>{events.push(p+':'+action);assert.notEqual(signal?.aborted,true);if(action==='login'){logged.add(p);return ok;}return {code:0,stderr:'',stdout:logged.has(p)?p==='codex'?'Logged in using ChatGPT':'{"loggedIn":true,"authMethod":"claude.ai"}':''};};
- const selected=await connectAccounts(new AbortController().signal,{ask:async()=> 'openai,claude,grok,gemini',auth,grok:async()=>{events.push('grok:connect');},gemini:async()=>{events.push('gemini:connect');},log:()=>{}});
+ const selected=await connectAccounts(new AbortController().signal,{ask:async question=>question.startsWith('Connect these')?'y':'openai,claude,grok,gemini',auth,grok:async()=>{events.push('grok:connect');},gemini:async()=>{events.push('gemini:connect');},log:()=>{}});
  assert.deepEqual(selected,['codex','claude','grok','gemini']);assert.deepEqual(events,['codex:status','claude:status','codex:login','codex:status','claude:login','claude:status','grok:connect','gemini:connect']);
 });
 test('existing accounts are reused or explicitly reconnected, without checking unselected providers',async()=>{
  for(const reconnect of ['n','y']){
-  const answers=['openai',reconnect],events:string[]=[];
+  const answers=['openai','y',reconnect],events:string[]=[];
   await connectAccounts(new AbortController().signal,{ask:async()=>answers.shift()!,auth:async(p,action)=>{events.push(p+':'+action);return {...ok,stdout:'Logged in using ChatGPT'};},log:()=>{}});
   assert.deepEqual(events,reconnect==='y'?['codex:status','codex:login','codex:status']:['codex:status']);
  }
 });
 test('invalid selection, cancellation and failed login stop without silently substituting providers',async()=>{
  let calls=0;const controller=new AbortController();
- await assert.rejects(connectAccounts(controller.signal,{ask:async()=> 'grok',auth:async()=>{calls++;return ok;},log:()=>{}}),/another provider/);assert.equal(calls,0);
+ const answers=['grok','gemini','y'],logs:string[]=[];await connectAccounts(controller.signal,{ask:async()=>answers.shift()!,auth:async()=>{calls++;return ok;},gemini:async()=>{},log:s=>logs.push(s)});assert.match(logs.join('\n'),/another provider/);assert.equal(calls,0);
  controller.abort();await assert.rejects(connectAccounts(controller.signal,{ask:async()=> 'gemini',gemini:async()=>{calls++;},log:()=>{}}),/abort/i);assert.equal(calls,0);
- await assert.rejects(connectAccounts(new AbortController().signal,{ask:async()=> 'openai,grok',auth:async()=>({...ok,code:1}),grok:async()=>{calls++;},log:()=>{}}),/not confirmed/);assert.equal(calls,0);
+ await assert.rejects(connectAccounts(new AbortController().signal,{ask:async question=>question.startsWith('Connect these')?'y':'openai,grok',auth:async()=>({...ok,code:1}),grok:async()=>{calls++;},log:()=>{}}),/not confirmed/);assert.equal(calls,0);
 });
 test('plain interactive demo enters guided setup; explicit Grok launch connects its runtime before server startup',async()=>{
  const calls:DemoCommand[]=[],options={interactive:true,npmPath:'/fixture/npm',nodeVersion:'22.16.0',log:()=>{},run:async(c:DemoCommand)=>{calls.push(c);return ok;}};

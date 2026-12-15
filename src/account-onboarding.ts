@@ -10,9 +10,11 @@ import {subscriptionEnvironment} from './provider-config.ts';
 import {buildProtocol} from './grok-build.ts';
 export type AccountProvider='codex'|'claude'|'grok'|'gemini';
 export type SetupQuestion=(question:string)=>Promise<string>;
+const accountChoices=[{id:'codex',label:'OpenAI (ChatGPT)'},{id:'claude',label:'Claude'},{id:'grok',label:'Grok'},{id:'gemini',label:'Google Gemini'}] as const;
 export function accountSelection(value:string):AccountProvider[]{
- const selected=value.trim().toLowerCase().split(',').map(s=>s.trim()==='openai'?'codex':s.trim());
- if(!selected.length||new Set(selected).size!==selected.length||selected.some(s=>!['codex','claude','grok','gemini'].includes(s)))throw Error('Choose providers separated by commas: openai, claude, grok, gemini.');
+ const input=value.trim().toLowerCase();
+ const selected=input==='all'?accountChoices.map(c=>c.id):input.split(',').map(s=>{const token=s.trim();return accountChoices.find((c,i)=>token===String(i+1)||token===c.id||token===c.label.toLowerCase())?.id??(token==='openai'?'codex':token);});
+ if(!selected.length||new Set(selected).size!==selected.length||selected.some(s=>!accountChoices.some(c=>c.id===s)))throw Error('Choose account numbers or names separated by commas (for example 1,3 or openai,grok), or all.');
  if(selected.length===1&&selected[0]==='grok')throw Error('Grok supplies one participant. Choose another provider too; an idea needs at least two participants.');
  return selected as AccountProvider[];
 }
@@ -69,7 +71,19 @@ export async function connectAccounts(signal:AbortSignal,options:{ask?:SetupQues
  });
  try{
   log('Connect your own provider accounts. Credentials stay on this workstation. Setup sends no model prompts.');
-  const selected=accountSelection(await ask('Providers (comma-separated: openai, claude, grok, gemini) [openai,claude]: ')||'openai,claude');
+  let selected:AccountProvider[];
+  for(;;){
+   signal.throwIfAborted();
+   log('Available accounts — all four are selected by default:');
+   for(const [index,choice] of accountChoices.entries())log('  '+(index+1)+'. '+choice.label);
+   const value=await ask('Accounts to connect [1,2,3,4 — all four]. Enter keeps all; otherwise enter comma-separated numbers or names: ');
+   try{selected=accountSelection(value.trim()||'all');}catch(error){log(error instanceof Error?error.message:'Choose valid accounts.');continue;}
+   log('Selected: '+accountChoices.filter(c=>selected.includes(c.id)).map(c=>c.label).join(', '));
+   log('Skipped: '+(accountChoices.filter(c=>!selected.includes(c.id)).map(c=>c.label).join(', ')||'none'));
+   const confirmation=(await ask('Connect these accounts? [Y/n]: ')).trim().toLowerCase();
+   if(['','y','yes'].includes(confirmation))break;
+   if(!['n','no'].includes(confirmation))log('Please confirm with Y or choose accounts again with N.');
+  }
   const native=selected.filter((p):p is 'codex'|'claude'=>p==='codex'||p==='claude'),ready=await checkSubscriptions(auth,native);
   for(const provider of selected){
    signal.throwIfAborted();

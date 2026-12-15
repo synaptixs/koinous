@@ -464,9 +464,13 @@ npm run demo:live
 ```
 
 In an interactive terminal the launcher installs the pinned app dependencies, then
-asks which accounts to connect: OpenAI, Claude, Grok and/or Gemini. Choose the
-providers you want; each user signs into their own account in the provider browser
-flow. Existing confirmed OpenAI/Claude logins can be reused or explicitly replaced.
+shows a numbered menu with all four accounts: OpenAI, Claude, Grok and Google
+Gemini. Press Enter to select all four, or enter a comma-separated subset such as
+`1,3` (OpenAI and Grok) or `claude,gemini`. The wizard shows **Selected** and
+**Skipped** accounts and asks you to confirm before account checks, downloads or
+browser sign-in. Answer N to change the selection. Each user signs into their own
+account in the provider browser flow. Existing confirmed OpenAI/Claude logins can
+be reused or explicitly replaced.
 Account setup sends no idea or model prompt. After setup, open the printed local
 URL, choose two to five participants with explicit model IDs, enter your idea and
 press **Start discussion**. One OpenAI, Claude or Gemini account can supply two
