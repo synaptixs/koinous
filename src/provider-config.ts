@@ -5,8 +5,8 @@ import type {AgentId} from './core.ts';
 import {ProviderFailure} from './provider-runtime.ts';
 
 export function validateProviders(ids: readonly string[]): AgentId[] {
-  if (ids.length < 2 || ids.length > 3 || new Set(ids).size !== ids.length || ids.some(id => !SUPPORTED_PROVIDERS.includes(id as AgentId))) {
-    throw new ProviderFailure('configuration', 'KOINOUS_PROVIDERS requires two or three distinct supported providers');
+  if (ids.length < 2 || ids.length > 6 || new Set(ids).size !== ids.length || ids.some(id => !SUPPORTED_PROVIDERS.includes(id as AgentId))) {
+    throw new ProviderFailure('configuration', 'KOINOUS_PROVIDERS requires two to six distinct supported providers');
   }
   return [...ids] as AgentId[];
 }

@@ -41,7 +41,7 @@ uses an unauthenticated loopback daemon; Ollama Cloud uses the same daemon with
 `ollama signin`. Never expose this personal daemon through tenant-scoped routes.
 Keep
 `KOINOUS_PROVIDERS` configurable with one or more supported providers. Discussions
-require two or three distinct participants; OpenAI/Claude may each supply two
+require two to five distinct participants; OpenAI/Claude may each supply two
 participants using explicit different model IDs; each Ollama location can too.
 Preserve legacy selection wire
 names and historical IDs. Provider disabling applies to every participant slot.

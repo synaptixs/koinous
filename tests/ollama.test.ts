@@ -101,7 +101,7 @@ test('Ollama slots support mixed providers and distinct same-provider models wit
 test('model-list API is metadata-only with inference disabled; mock mode never contacts Ollama',async t=>{
  environment(t);let metadataCalls=0;
  const app=createApplication({mode:'real',outputDir:directory(t),ollamaFetch:async url=>{metadataCalls++;assert.ok(String(url).endsWith('/api/tags'));return json({models:[{name:'local:small'},{name:'alias',...remote}]});}});t.after(()=>app.shutdown());
- const health=(await request(app,'/api/health')).json();assert.equal(health.availableProviders.length,5);assert.equal(health.inferenceEnabled,false);assert.ok(health.availableParticipants.every((p:{modelDiscovery:boolean})=>p.modelDiscovery));
+ const health=(await request(app,'/api/health')).json();assert.equal(health.availableProviders.length,6);assert.equal(health.inferenceEnabled,false);assert.ok(health.availableParticipants.every((p:{modelDiscovery:boolean})=>p.modelDiscovery));
  const ollamaParticipants=health.availableParticipants.filter((p:{group:string})=>p.group==='ollama');assert.equal(ollamaParticipants.length,4);
  for(const participant of ollamaParticipants){assert.equal(participant.requiresInstalledModel,participant.provider==='ollama-local');}
  const result=await request(app,'/api/models?provider=ollama-cloud');assert.equal(result.status,200);assert.deepEqual(result.json().models,['alias']);assert.equal(metadataCalls,1);assert.equal(app.engine.sessions.size,0);
@@ -128,7 +128,7 @@ test('targeted Ollama workflow, saved reopening, filters and exports preserve mo
 });
 test('Ollama-only launcher needs no OpenAI/Claude auth and starts no inference',async t=>{
  environment(t);let calls=0;const app=await preparePersonalDiscussion(['--enable-inference','--ollama-only'],async()=>{calls++;throw Error('unexpected auth');});t.after(()=>app.shutdown());
- assert.equal(calls,0);assert.equal(app.engine.sessions.size,0);assert.equal(process.env.KOINOUS_PROVIDERS,'ollama-local,ollama-cloud');assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'codex,claude,grok');
+ assert.equal(calls,0);assert.equal(app.engine.sessions.size,0);assert.equal(process.env.KOINOUS_PROVIDERS,'ollama-local,ollama-cloud');assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'codex,claude,grok,gemini');
  process.env.KOINOUS_ENABLE_INFERENCE='0';
  await assert.rejects(preparePersonalDiscussion(['--enable-inference','--ollama-only','--openai-only']),/disabled/);assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');
 });

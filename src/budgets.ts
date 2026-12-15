@@ -7,9 +7,9 @@ export function budgetPolicy(value:unknown=undefined,env:NodeJS.ProcessEnv=proce
  if(value!==undefined&&(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['maxCalls','maxTokens'].includes(k))))throw Error('Budget must contain only maxCalls and maxTokens');
  const v=(value??{}) as Record<string,unknown>;
  const parse=(x:unknown,name:string,max:number)=>{if(typeof x!=='number'||!Number.isSafeInteger(x)||x<1||x>max)throw Error(`${name} must be an integer from 1 to ${max}`);return x;};
- const serverCalls=parse(env.MAX_SESSION_CALLS===undefined?9:Number(env.MAX_SESSION_CALLS),'MAX_SESSION_CALLS',9);
+ const serverCalls=parse(env.MAX_SESSION_CALLS===undefined?15:Number(env.MAX_SESSION_CALLS),'MAX_SESSION_CALLS',15);
  const serverTokens=env.MAX_SESSION_TOKENS===undefined?null:parse(Number(env.MAX_SESSION_TOKENS),'MAX_SESSION_TOKENS',1_000_000_000);
- const maxCalls=v.maxCalls===undefined?serverCalls:parse(v.maxCalls,'maxCalls',9);
+ const maxCalls=v.maxCalls===undefined?serverCalls:parse(v.maxCalls,'maxCalls',15);
  const maxTokens=v.maxTokens===undefined?serverTokens:v.maxTokens===null?null:parse(v.maxTokens,'maxTokens',1_000_000_000);
  if(maxCalls>serverCalls||(serverTokens!==null&&(maxTokens===null||maxTokens>serverTokens)))throw Error('Requested budget cannot exceed server limits');
  return Object.freeze({maxCalls,maxTokens});

@@ -68,7 +68,7 @@ test('disabled cloud provider exposes no cloud setup metadata',async t=>{
 });
 test('API exposes defaults and script; concurrent discussions retain independent rosters/models, events and reports',async t=>{
  const {request,finished,invocations,outputDir}=setup(t);
- const health=(await request('/api/health')).json();assert.equal(health.availableProviders.length,5);assert.deepEqual(health.agents,['codex','claude']);assert.equal(health.availableProviders[0].defaultModel,'default-codex');
+ const health=(await request('/api/health')).json();assert.equal(health.availableProviders.length,6);assert.deepEqual(health.agents,['codex','claude']);assert.equal(health.availableProviders[0].defaultModel,'default-codex');
  assert.match((await request('/')).text,/script src="\/app.js"/);assert.match((await request('/app.js')).text,/Choose at least two/);
  const choices=[{providers:['codex','claude'],models:{codex:'model-one',claude:'claude-one'}},{providers:['codex','grok'],models:{codex:'model-two',grok:'grok-two'}}];
  const responses=await Promise.all(choices.map(selection=>request('/api/sessions','POST',{prompt:'Synthetic',maxRounds:3,selection})));
@@ -124,7 +124,7 @@ test('real API inference stays disabled independently of provider selection',asy
 
 test('API validates budget limits, enforces call caps and returns persisted budget state',async t=>{
  const {request,app,finished,invocations,outputDir}=setup(t);
- for(const budget of [{maxCalls:10},{maxCalls:0},{maxTokens:-1},{maxTokens:'20'},{other:1}])assert.equal((await request('/api/sessions','POST',{prompt:'Idea',budget})).status,400);
+ for(const budget of [{maxCalls:16},{maxCalls:0},{maxTokens:-1},{maxTokens:'20'},{other:1}])assert.equal((await request('/api/sessions','POST',{prompt:'Idea',budget})).status,400);
  assert.equal(app.engine.sessions.size,0);assert.equal(invocations.length,0);
  const created=await request('/api/sessions','POST',{prompt:'Idea',budget:{maxCalls:3}});assert.equal(created.status,201);
  const s=await finished(created.json().id);assert.equal(s.calls,2);
@@ -177,7 +177,7 @@ test('configured disabled Grok is hidden and rejected before dispatch while save
  const old=process.env.KOINOUS_DISABLED_PROVIDERS;process.env.KOINOUS_DISABLED_PROVIDERS='grok';
  t.after(()=>{if(old===undefined)delete process.env.KOINOUS_DISABLED_PROVIDERS;else process.env.KOINOUS_DISABLED_PROVIDERS=old;});
  const {request,invocations,app}=setup(t);
- const health=(await request('/api/health')).json();assert.deepEqual(health.availableProviders.map((p:{id:string})=>p.id),['codex','claude','ollama-local','ollama-cloud']);
+ const health=(await request('/api/health')).json();assert.deepEqual(health.availableProviders.map((p:{id:string})=>p.id),['codex','claude','gemini','ollama-local','ollama-cloud']);
  const rejected=await request('/api/sessions','POST',{prompt:'Synthetic',selection:{providers:['codex','grok']}});
  assert.equal(rejected.status,400);assert.match(rejected.text,/disabled/);assert.equal(invocations.length,0);assert.equal(app.engine.sessions.size,0);
  assert.deepEqual(resolveSelection({providers:['codex','grok']},{providers:['codex','grok'],models:{}}).providers,['codex','grok']);
@@ -198,13 +198,13 @@ test('disabling Grok preserves reopening an existing saved Grok discussion',asyn
 test('API accepts two OpenAI model slots and applies provider disabling to aliases before dispatch',async t=>{
  const old=process.env.KOINOUS_DISABLED_PROVIDERS;process.env.KOINOUS_DISABLED_PROVIDERS='grok';t.after(()=>{if(old===undefined)delete process.env.KOINOUS_DISABLED_PROVIDERS;else process.env.KOINOUS_DISABLED_PROVIDERS=old;});
  const {request,finished,invocations,app}=setup(t);
- const health=(await request('/api/health')).json();assert.deepEqual(health.availableParticipants.map((p:{id:string})=>p.id),['codex','claude','codex-2','claude-2','ollama-local','ollama-local-2','ollama-cloud','ollama-cloud-2']);
+ const health=(await request('/api/health')).json();assert.deepEqual(health.availableParticipants.map((p:{id:string})=>p.id),['codex','claude','gemini','gemini-2','codex-2','claude-2','ollama-local','ollama-local-2','ollama-cloud','ollama-cloud-2']);
  const selection={providers:['codex','codex-2'],models:{codex:'model-a','codex-2':'model-b'}};
  for(const models of [{},{codex:'same','codex-2':'same'}])assert.equal((await request('/api/sessions','POST',{prompt:'Synthetic',selection:{providers:selection.providers,models}})).status,400);
  assert.equal(app.engine.sessions.size,0);
  const created=await request('/api/sessions','POST',{prompt:'Synthetic',selection});assert.equal(created.status,201);
  const s=await finished(created.json().id);assert.equal(s.calls,6);assert.deepEqual(s.participants,selection.providers);assert.equal(invocations.filter(i=>i.id==='codex-2'&&i.model==='model-b').length,3);
- process.env.KOINOUS_DISABLED_PROVIDERS='claude,grok,ollama-local,ollama-cloud';
+ process.env.KOINOUS_DISABLED_PROVIDERS='claude,grok,gemini,ollama-local,ollama-cloud';
  const onlyOpenAI=(await request('/api/health')).json();assert.deepEqual(onlyOpenAI.availableProviders.map((p:{id:string})=>p.id),['codex']);assert.deepEqual(onlyOpenAI.availableParticipants.map((p:{id:string})=>p.id),['codex','codex-2']);
  const rejected=await request('/api/sessions','POST',{prompt:'Synthetic',selection:{providers:['codex','claude-2'],models:{}}});assert.equal(rejected.status,400);assert.match(rejected.text,/disabled/);
 });
@@ -214,4 +214,11 @@ test('reasoning metadata route uses only injected Ollama show, preserves exact v
  const paths:string[]=[];const {request,app}=setup(t,true,undefined,async(url,options)=>{paths.push(String(url));assert.deepEqual(JSON.parse(String(options?.body)),{model:'local:a'});return new Response(JSON.stringify({capabilities:['completion'],thinking:{values:['low','medium','high',false,true]}}));});
  const found=await request('/api/models?provider=ollama-local&model=local:a');assert.equal(found.status,200);assert.deepEqual(found.json().values,['low','medium','high',false,true]);assert.equal(found.json().inferencePerformed,false);assert.equal(app.engine.sessions.size,0);assert.ok(paths.every(path=>path.endsWith('/api/show')));const before=paths.length;
  assert.equal((await request('/api/models?provider=ollama-local&model=bad%20model')).status,400);assert.equal(paths.length,before);assert.equal(app.engine.sessions.size,0);await app.shutdown();
+});
+
+test('Gemini metadata uses explicit server configuration even when it is outside the initial roster; it sends no prompt',async t=>{
+ const app=createApplication({mode:'mock',defaults:{providers:['codex','claude'],models:{codex:'a',claude:'b',gemini:'gemini-explicit-fixture'}}});t.after(()=>app.shutdown());
+ async function get(url:string){let payload='';await app.handler({method:'GET',url,headers:{}} as IncomingMessage,{writeHead(){},end(body:string){payload=body;}} as unknown as ServerResponse);return JSON.parse(payload);}
+ const catalog=await get('/api/models?provider=gemini');assert.deepEqual(catalog.models,['gemini-explicit-fixture']);assert.equal(catalog.availabilityVerified,false);assert.equal(catalog.inferencePerformed,false);assert.equal(app.engine.sessions.size,0);
+ const health=await get('/api/health');assert.equal(health.availableProviders.find((p:any)=>p.id==='gemini').defaultModel,'gemini-explicit-fixture');
 });

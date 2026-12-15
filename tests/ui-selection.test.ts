@@ -22,7 +22,7 @@ class Element {
 }
 async function setup(failedHealth=false,failedPost=false,saved?:Record<string,any>,real=false,historyFetch?:(url:string)=>Promise<{ok:boolean;json:()=>Promise<any>}>,initialURL?:string,healthOverride:Record<string,unknown>={},modelFetch?:(url:string)=>Promise<{ok:boolean;json:()=>Promise<any>}>,fixtureChoices=true,knowledgeHelper?:Record<string,unknown>) {
   const elements=Object.fromEntries(['feedbackHint','feedbackStatus','prepareFeedback','followupHelp','workflowSetup','contextError','savedConfiguration','navNew','navSaved','newWorkspace','historyWorkspace','sessionResults','workspaceTitle','workspaceSubtitle','workspaceNotice','setupState','runConfigurationSummary','researchQueryField','researchError','ideaError','contextDetails','advancedSettings','participantCount','participantCountHint','saveStatus','workflowSteps','workflowProgress','authorField','acceptanceField','researchStatus','participantChoices','stageTags','workflowMode','author','acceptanceChecks','usePair','roleNote','tokenTotals','tokenDetails','jsonReport','researchMode','researchQuery','savedProvider','savedModel','savedFrom','savedTo','savedSearch','searchSaved','clearSaved','previousSaved','nextSaved','savedPage','savedSessions','openSaved','refreshSaved','savedStatus','reviewNotice','context','outcome','plannedCalls','maxCalls','providers','selectionError','run','rounds','question','feed','status','calls','cost','report','send','cancel','evidence','intervene'].map(id=>[id,new Element()]));
-  elements.participantCount.tagName='select';for(const value of ['2','3'])elements.participantCount.append(Object.assign(new Element(),{value}));elements.author.tagName='select';elements.workflowMode.value='discussion';elements.rounds.value='3';elements.question.value='Synthetic question';
+  elements.participantCount.tagName='select';for(const value of ['2','3','4','5'])elements.participantCount.append(Object.assign(new Element(),{value}));elements.author.tagName='select';elements.workflowMode.value='discussion';elements.rounds.value='3';elements.question.value='Synthetic question';
   const requests:Array<Record<string,any>>=[];const historyRequests:string[]=[],modelRequests:string[]=[];
   const streams:FakeEvents[]=[];
   class FakeEvents {
@@ -739,4 +739,14 @@ test('failed Start releases the submitted knowledge preview handle',async()=>{
  const released:string[]=[];const helper={error:()=>'',setBusy:()=>{},summary:()=>'',capture:()=>null,selection:()=>({version:1,handle:'preview-handle',request:{}}),started:()=>{},failedStart:async(handle:string)=>{released.push(handle);}};
  const u=await setup(false,true,undefined,false,undefined,undefined,{},undefined,true,helper);
  await u.elements.run.onclick!();assert.deepEqual(released,['preview-handle']);assert.equal(u.streams.length,0);
+});
+
+
+test('five participant cards preserve existing choices, expose Grok/Gemini and dispatch five explicit models only on Start',async()=>{
+ const extra=[{id:'grok',provider:'grok',label:'Grok Build',defaultModel:''},{id:'gemini',provider:'gemini',label:'Google Gemini',defaultModel:''}];
+ const health={...mixedHealth,availableProviders:[...mixedHealth.availableProviders,...extra],availableParticipants:[...mixedHealth.availableParticipants,...extra]};
+ const ui=await setup(false,false,undefined,false,undefined,undefined,health),e=ui.elements;const original=ui.rows.map(row=>row.model.value);
+ e.participantCount.value='5';e.participantCount.onchange!();assert.equal(ui.rows.length,5);assert.equal(e.workflowMode.value,'discussion');assert.deepEqual(ui.rows.slice(0,2).map(row=>row.model.value),original);assert.equal(e.plannedCalls.textContent,15);assert.equal(e.run.disabled,true);
+ for(const [index,provider] of ['grok','gemini','ollama-cloud'].entries()){const row=ui.rows[index+2];row.provider.value=provider;row.provider.onchange!();row.model.value='explicit-'+provider;row.model.oninput!();}
+ assert.equal(ui.requests.length,0);assert.equal(ui.modelRequests.length,0);assert.equal(e.run.disabled,false);await e.run.onclick!();assert.deepEqual((ui.requests[0].selection as any).providers,['codex','claude','grok','gemini','ollama-cloud']);assert.equal(e.participantCount.disabled,true);
 });

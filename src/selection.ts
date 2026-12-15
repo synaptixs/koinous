@@ -17,7 +17,7 @@ function modelId(value: unknown): string {
 }
 
 export function modelDefaults(env: NodeJS.ProcessEnv = process.env): Record<AgentId, string> {
-  return {codex: modelId(env.CODEX_MODEL || ''), claude: modelId(env.CLAUDE_MODEL || ''), grok: modelId(env.GROK_BUILD_MODEL || 'grok-4.7'),'ollama-local':modelId(env.OLLAMA_LOCAL_MODEL||''),'ollama-cloud':modelId(env.OLLAMA_CLOUD_MODEL||'')};
+  return {codex: modelId(env.CODEX_MODEL || ''), claude: modelId(env.CLAUDE_MODEL || ''), gemini:modelId(env.GEMINI_MODEL||''), grok: modelId(env.GROK_BUILD_MODEL || 'grok-4.7'),'ollama-local':modelId(env.OLLAMA_LOCAL_MODEL||''),'ollama-cloud':modelId(env.OLLAMA_CLOUD_MODEL||'')};
 }
 
 export function defaultParticipants():ParticipantId[] {
@@ -46,7 +46,7 @@ export function resolveSelection(input: unknown, defaults: Selection = {provider
     models[id] = modelId(requestedModel === undefined || requestedModel === '' ? defaults.models[id] || '' : requestedModel);
   }
   for(const id of providers) {
-    if(!allowUnspecifiedModels&&providerFor(id).startsWith('ollama-')&&!models[id])throw Error('Choose an explicit Ollama model ID');
+    if(!allowUnspecifiedModels&&(providerFor(id).startsWith('ollama-')||providerFor(id)==='gemini')&&!models[id])throw Error('Choose an explicit '+(providerFor(id)==='gemini'?'Gemini':'Ollama')+' model ID');
     const peers=providers.filter(other=>other!==id&&providerFor(other)===providerFor(id));
     if(peers.length&&((!allowUnspecifiedModels&&(!models[id]||peers.some(other=>!models[other])))||peers.some(other=>models[id]&&models[other]===models[id])))throw Error('Participants using the same provider require two explicit, different model IDs');
   }
