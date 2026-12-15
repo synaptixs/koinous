@@ -53,11 +53,11 @@ export class SavedSessions {
   const first=events[0],last=events.at(-1)!;
   requireValue(first.type==='session.created'&&typeof first.prompt==='string'&&first.prompt.length<=6000);
   requireValue(first.workflowMode===undefined||first.workflowMode==='discussion'||first.workflowMode==='targeted');
-  requireValue(last.type==='session.finished'&&typeof last.status==='string'&&TERMINAL.has(last.status)&&Number.isInteger(last.calls)&&Number(last.calls)>=0&&Number(last.calls)<=9);
+  requireValue(last.type==='session.finished'&&typeof last.status==='string'&&TERMINAL.has(last.status)&&Number.isInteger(last.calls)&&Number(last.calls)>=0&&Number(last.calls)<=15);
   requireValue(first.maxRounds===1||first.maxRounds===2||first.maxRounds===3);
   if(last.budget!==undefined)requireValue(validBudgetState(last.budget));
   const entries=events.filter(e=>e.type==='agent.completed');
-  requireValue(entries.length<=9&&entries.every(e=>PARTICIPANTS.includes(e.agent as never)&&[1,2,3].includes(Number(e.round))&&typeof e.text==='string'));
+  requireValue(entries.length<=15&&entries.every(e=>PARTICIPANTS.includes(e.agent as never)&&[1,2,3].includes(Number(e.round))&&typeof e.text==='string'));
   requireValue(new Set(entries.map(e=>`${e.agent}:${e.round}`)).size===entries.length);
   const assessed=events.find(e=>e.type==='discussion.assessed');
   if(assessed){
@@ -71,7 +71,7 @@ export class SavedSessions {
    requireValue(Array.isArray(o.unresolved)&&o.unresolved.every(x=>x&&PARTICIPANTS.includes(x.agent)&&typeof x.text==='string'));
   }
   const configured=events.find(e=>e.type==='participants.configured');
-  if(configured?.agents)requireValue(Array.isArray(configured.agents)&&configured.agents.length<=3&&configured.agents.every(a=>PARTICIPANTS.includes(a))&&new Set(configured.agents).size===configured.agents.length);
+  if(configured?.agents)requireValue(Array.isArray(configured.agents)&&configured.agents.length<=5&&configured.agents.every(a=>PARTICIPANTS.includes(a))&&new Set(configured.agents).size===configured.agents.length);
   if(configured?.selection)resolveSelection(configured.selection,configured.selection as NonNullable<Session['selection']>);
   requireValue(entries.length<=Number(last.calls));
   const grounding=events.find(e=>e.type==='grounding.pinned');
@@ -98,7 +98,7 @@ export class SavedSessions {
   if(presentations.length){requireValue(restored.evidence?.knowledge);Object.defineProperty(restored,'knowledgePresentation',{value:validatePresentation(presentations[0].presentation,restored.evidence!),enumerable:true,writable:false});}
   if(restored.workflowMode==='targeted'){
    const c=restored.targetedConfig,roster=restored.selection?.providers;
-   requireValue(c&&roster?.length===2&&!roster.includes('grok')&&roster.includes(c.author)&&roster.includes(c.reviewer)&&c.author!==c.reviewer&&Array.isArray(c.checks)&&c.checks.length<=6&&c.checks.every(x=>typeof x==='string'&&!!x.trim()&&x.length<=300));
+   requireValue(c&&roster?.length===2&&!roster.some(id=>['grok','gemini','gemini-2'].includes(id))&&roster.includes(c.author)&&roster.includes(c.reviewer)&&c.author!==c.reviewer&&Array.isArray(c.checks)&&c.checks.length<=6&&c.checks.every(x=>typeof x==='string'&&!!x.trim()&&x.length<=300));
    requireValue(restored.calls<=3&&restored.maxRounds===3);
    const attempts=events.filter(e=>e.type==='agent.started');
    requireValue(attempts.length===restored.calls&&attempts.every((e,i)=>e.round===i+1&&e.agent===(i===1?c.reviewer:c.author)&&e.stage===['draft','review','revision'][i]));

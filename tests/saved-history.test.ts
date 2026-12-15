@@ -39,6 +39,6 @@ test('provider and exact requested model filters match the same selection and co
  const filtered=historyPage([...data,...data.map(s=>({...s,id:s.id+'2'}))],historyQuery(new URLSearchParams('provider=codex&pageSize=1&page=3')),0,false);assert.equal(filtered.total,4);assert.equal(filtered.sessions.length,1);assert.equal(filtered.filters.provider,'codex');
 });
 test('filter parameters reject invalid dates, reversed ranges, unsupported providers and invalid model IDs',()=>{
- for(const q of ['from=2026-02-30','to=2025-02-29','from=2026-1-01','from=invalid','from=2026-11-02&to=2026-11-01','provider=gemini','model=bad%20model','model='+ 'a'.repeat(129)])assert.throws(()=>historyQuery(new URLSearchParams(q)),q);
+ for(const q of ['from=2026-02-30','to=2025-02-29','from=2026-1-01','from=invalid','from=2026-11-02&to=2026-11-01','provider=unsupported','model=bad%20model','model='+ 'a'.repeat(129)])assert.throws(()=>historyQuery(new URLSearchParams(q)),q);
  assert.equal(historyQuery(new URLSearchParams('from=2024-02-29&to=2024-02-29')).from,'2024-02-29');
 });

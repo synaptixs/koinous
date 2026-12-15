@@ -350,7 +350,8 @@ npm run start:real -- --enable-inference
 This checks both provider account logins and starts localhost:3030 with Codex and Claude.
 Choose models and the author in the UI, enter your idea, and press Start discussion.
 Targeted review uses two or three application calls; Full discussion retains up to
-six calls for two participants. In either mode, internal SDK behavior
+fifteen calls for five participants (three per participant). In either mode, internal
+SDK behavior
 and tokens are not a hard monetary ceiling. Unknown subscription costs stay explicit.
 The launcher itself sends no model prompt. It does not load or change .env.
 Without the flag it refuses startup, even if live flags were inherited from the shell.
@@ -403,3 +404,57 @@ git push -u origin main
 The repository owner chooses any license before public distribution. No license or
 public publication authorization is assumed. The archive contains implementation
 history in docs/IMPLEMENTATION_PLAN.md; review it before publishing publicly.
+
+## Up to five participants, including Grok and Google Gemini
+
+The participant selector supports two through five cards. Three, four and five
+use **Full discussion**: independent analysis, review of every available peer,
+then revised positions. Five participants can produce 15 application responses,
+with four peer declarations per participant. The default remains two unfinished
+model choices. Personas are deferred; every participant uses the existing common
+instructions. Targeted review remains limited to two OpenAI/Claude/Ollama slots.
+
+To expose both additional providers in the live app:
+
+```sh
+npm run demo:live -- --with-grok --with-gemini
+```
+
+This does not start a discussion or provision Grok's VM. Grok retains its existing
+managed-VM configuration, provisioning, authentication and egress checks; those
+must pass before a selected Grok participant sends a prompt. `--with-grok` is the
+explicit inference opt-in for that transport. Ordinary startup keeps it disabled.
+
+Gemini uses the installed **Google Gemini CLI 0.65.0** and an existing **Sign in
+with Google** login. Run `gemini` interactively to establish that login separately.
+The default executable is `/opt/homebrew/bin/gemini`; set an absolute
+`GEMINI_CLI_PATH` environment variable for another installation. Pin mismatch
+refuses startup with `--with-gemini`. No package download, browser login, API-key
+fallback or inference is performed by the Gemini startup check. Login, quota and
+model availability remain unverified until an explicitly authorized call.
+
+Select an explicit Gemini model ID with **Enter a custom model ID**. The Gemini
+model list shows only `GEMINI_MODEL` if configured; it does not claim to enumerate
+your account's models. The launcher forwards that environment setting only to the
+server. No model is picked automatically. Named reasoning controls are unavailable
+on the current Gemini transport. All providers remain selectable per card; a
+five-person roster can use different providers or supported second model slots.
+
+Gemini execution currently requires macOS. Each invocation copies only cached
+Google login files into a private temporary home, excluding user/project settings,
+context, hooks, extensions and MCP servers. Tools are denied by settings; the OS
+sandbox also denies outside files, writes and helper execution. Network traffic
+must traverse the existing authenticated broker, restricted to Google's Code
+Assist and OAuth hosts. Temporary credentials and refreshed local copies are
+removed when the invocation finishes; the original login files stay unchanged.
+The invocation is cancelled after 110 seconds, with bounded output and no Synqo
+retry. Returned metadata must identify only the selected model and zero tools;
+otherwise no replacement response is accepted. Input includes cached tokens;
+output includes candidates plus thought tokens, with thought/cache counts shown
+as breakdowns. Missing counters and subscription USD stay unknown. These counters
+do not establish a ceiling on hidden CLI/backend work.
+
+Verification uses five-participant mock discussions, fake CLI confinement tests,
+and installed CLI version/help checks. It certifies no live Google/Grok account
+entitlement or response quality, and starts no real model discussion. Existing
+registered KGs and saved two/three-participant sessions remain supported.

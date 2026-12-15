@@ -9,7 +9,7 @@ import type {ResearchRequest} from './research.ts';
 export type PeerResponse={peer:ParticipantId;decision:'adopted'|'rejected'|'unresolved';reason:string};
 export function parsePeerResponses(value:unknown,issues:ValidationIssue[]=[],path='reviews'):PeerResponse[]|null {
  const v=new ResponseValidator(issues);
- if(!v.array(value,path,2))return null;
+ if(!v.array(value,path,4))return null;
  const peers=new Set<string>();
  for(const [i,p] of value.entries()){
   const at=`${path}[${i}]`;
@@ -23,7 +23,7 @@ export function parsePeerResponses(value:unknown,issues:ValidationIssue[]=[],pat
  if(!v.valid)return null;
  return value.map(p=>({peer:p.peer,decision:p.decision,reason:p.reason.trim()}));
 }
-export const REVIEW_INSTRUCTIONS='Return JSON only: {"reviews":[{"peer":"participant ID","decision":"adopted|rejected|unresolved","reason":"specific argument or evidence and your response"}],"revisedView":"your updated recommendation","openQuestions":["remaining question"]}. Include one review for each supplied peer, never yourself. At most two reviews, reasons up to 400 characters, revisedView up to 1200, up to five questions of 400 characters. Limit the complete response to 5000 characters. Do not merely list provider names.';
+export const REVIEW_INSTRUCTIONS='Return JSON only: {"reviews":[{"peer":"participant ID","decision":"adopted|rejected|unresolved","reason":"specific argument or evidence and your response"}],"revisedView":"your updated recommendation","openQuestions":["remaining question"]}. Include one review for each supplied peer, never yourself. At most four reviews, reasons up to 400 characters, revisedView up to 1200, up to five questions of 400 characters. Limit the complete response to 5000 characters. Do not merely list provider names.';
 export function parseReview(text:string,issues:ValidationIssue[]=[]) {
  const v=new ResponseValidator(issues),p=v.json(text,5000);
  if(!v.valid||!v.record(p,'response',['reviews','revisedView','openQuestions']))return null;

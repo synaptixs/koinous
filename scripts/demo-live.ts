@@ -9,6 +9,7 @@ import {subscriptionEnvironment} from '../src/provider-config.ts';
 export type DemoCommand={file:string;args:string[];capture:boolean;timeoutMs:number;purpose?:'server'};
 export type DemoRunner=(command:DemoCommand,signal:AbortSignal)=>Promise<AuthResult>;
 const root=fileURLToPath(new URL('../',import.meta.url));
+const extraProviderSettings=['GEMINI_CLI_PATH','GEMINI_MODEL'] as const;
 const knowledgeSettings=['SYNQO_KNOWLEDGE_PYTHON','SYNQO_KNOWLEDGE_REGISTRY','SYNQO_KNOWLEDGE_REQUEST_FILE','SYNQO_KNOWLEDGE_SNAPSHOT_DIR','SYNQO_KNOWLEDGE_EMBED_MODEL','SYNQO_KNOWLEDGE_MODEL_DIR','SYNQO_KNOWLEDGE_VECTOR_DIR'] as const;
 // Only local knowledge paths are admitted from .env, only to the app server.
 // Never load it into process.env or pass credentials/live flags to setup children.
@@ -30,7 +31,7 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   // Search credentials belong only to the app server, never install/auth children.
   if(command.purpose==='server'&&process.env.BRAVE_SEARCH_API_KEY)Object.assign(env,{BRAVE_SEARCH_API_KEY:process.env.BRAVE_SEARCH_API_KEY});
   // Knowledge configuration belongs only to the app server, never install/auth children.
-  if(command.purpose==='server')Object.assign(env,localKnowledgeEnvironment(root));
+  if(command.purpose==='server'){Object.assign(env,localKnowledgeEnvironment(root));for(const key of extraProviderSettings)if(process.env[key])Object.assign(env,{[key]:process.env[key]});}
   // PORT is an optional launcher setting.
   if(process.env.PORT)Object.assign(env,{PORT:process.env.PORT});
   const child=spawn(command.file,command.args,{cwd:root,env,shell:false,stdio:command.capture?['ignore','pipe','pipe']:'inherit'});
@@ -48,9 +49,9 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
 }
 export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:AbortSignal;log?:(s:string)=>void;npmPath?:string;nodeVersion?:string}={}){
  const log=options.log??console.log,run=options.run??runDemoCommand,signal=options.signal??new AbortController().signal;
- if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies, checks personal/enterprise provider logins, skips unavailable providers, then starts the live UI. Reads local SYNQO_KNOWLEDGE_* paths from .env for the server only; explicit environment values take precedence. No automatic browser login or model calls until Start discussion. Sign in explicitly with npm run setup -- login codex or npm run setup -- login claude. Ctrl+C stops. Use -- --openai-only for two OpenAI models with one ChatGPT/Codex login (no Claude check). Requires Node 22.16+ and internet.');return;}
- const openaiOnly=args.length===1&&args[0]==='--openai-only';
- if(args.length&&!openaiOnly)throw Error('Use npm run demo:live, -- --openai-only, or -- --help.');
+ if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies, checks personal/enterprise provider logins, skips unavailable providers, then starts the live UI. Reads local SYNQO_KNOWLEDGE_* paths from .env for the server only; explicit environment values take precedence. No automatic browser login or model calls until Start discussion. Sign in explicitly with npm run setup -- login codex or npm run setup -- login claude. Ctrl+C stops. Use -- --with-grok --with-gemini to expose those providers (no prompt at startup; Grok dispatch uses its managed VM). Gemini requires pinned local CLI and an existing Google login. Use -- --openai-only for two OpenAI models with one ChatGPT/Codex login (no Claude check). Requires Node 22.16+ and internet.');return;}
+ const openaiOnly=args.includes('--openai-only');
+ if(new Set(args).size!==args.length||args.some(arg=>!['--openai-only','--with-grok','--with-gemini'].includes(arg))||openaiOnly&&args.length>1)throw Error('Use npm run demo:live, -- --openai-only, -- --with-grok --with-gemini, or -- --help.');
  const [major,minor]=(options.nodeVersion??process.versions.node).split('.').map(Number);
  if(!Number.isInteger(major)||major<22||(major===22&&minor<16))throw Error('Install Node.js 22.16 or newer (with npm), then retry.');
  const npmPath=options.npmPath??process.env.npm_execpath;
@@ -60,7 +61,7 @@ export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:Ab
  if((await step({file:process.execPath,args:[npmPath,'ci','--include=dev','--include=optional'],capture:false,timeoutMs:600000})).code!==0)throw Error('Dependency installation failed. Check internet/registry access, then rerun npm run demo:live.');
  // The guarded server owns status checks and the available-provider roster.
  log('Checking '+(openaiOnly?'Codex':'OpenAI/Claude')+' account logins and starting the live UI; unavailable providers are skipped. Open the URL printed below. Start discussion uses account quota. Ctrl+C stops the server.');
- const result=await step({file:process.execPath,args:['--experimental-strip-types','scripts/start-real.ts','--enable-inference',...(openaiOnly?['--openai-only']:[])],capture:false,timeoutMs:0,purpose:'server'});
+ const result=await step({file:process.execPath,args:['--experimental-strip-types','scripts/start-real.ts','--enable-inference',...args],capture:false,timeoutMs:0,purpose:'server'});
  if(result.code!==0)throw Error('Live demo server exited unsuccessfully. Check the message above; no automatic restart.');
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){

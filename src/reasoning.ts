@@ -5,7 +5,7 @@ import type {ParticipantId} from './participants.ts';
 export const REASONING_LEVELS = Object.freeze({
  codex:Object.freeze(['minimal','low','medium','high','xhigh','max','ultra','persistent']),
  claude:Object.freeze(['low','medium','high','xhigh','max']),
- grok:Object.freeze([] as string[]),'ollama-local':Object.freeze([] as string[]),'ollama-cloud':Object.freeze([] as string[])
+ gemini:Object.freeze([] as string[]),grok:Object.freeze([] as string[]),'ollama-local':Object.freeze([] as string[]),'ollama-cloud':Object.freeze([] as string[])
 });
 export type ReasoningEffort=string|boolean|null;
 export type Efforts=Readonly<Partial<Record<ParticipantId,ReasoningEffort>>>;

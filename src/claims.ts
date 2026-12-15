@@ -56,8 +56,8 @@ export function assessClaims(agent:ParticipantId,claims:Claim[],evidence?:Eviden
 export function validClaimAssessment(value:unknown):value is ClaimAssessment {
  if(!value||typeof value!=='object')return false;
  const a=value as ClaimAssessment;
- const roster=(v:unknown):v is ParticipantId[]=>Array.isArray(v)&&v.length<=3&&new Set(v).size===v.length&&v.every(x=>PARTICIPANTS.includes(x));
- if(a.version!==1||typeof a.scope!=='string'||!a.scope.trim()||a.scope.length>1000||!roster(a.declaredBy)||!roster(a.unassessed)||a.declaredBy.some(x=>a.unassessed.includes(x))||!Array.isArray(a.checks)||a.checks.length>24)return false;
+ const roster=(v:unknown):v is ParticipantId[]=>Array.isArray(v)&&v.length<=5&&new Set(v).size===v.length&&v.every(x=>PARTICIPANTS.includes(x));
+ if(a.version!==1||typeof a.scope!=='string'||!a.scope.trim()||a.scope.length>1000||!roster(a.declaredBy)||!roster(a.unassessed)||a.declaredBy.some(x=>a.unassessed.includes(x))||!Array.isArray(a.checks)||a.checks.length>40)return false;
  const ids=new Set<string>();
  return a.checks.every(c=>{
   if(!c||!a.declaredBy.includes(c.agent)||!parseClaims([c.claim])||!['unsupported','reference-valid-unverified','assumption','proposal'].includes(c.status)||!Array.isArray(c.issues)||c.issues.length>10||c.issues.some(x=>typeof x!=='string'||x.length>1000))return false;

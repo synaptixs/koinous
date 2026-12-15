@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {budgetPolicy,BudgetLedger,budgetMarkdown} from '../src/budgets.ts';
 const strict=(maxCalls=9,maxTokens=100)=>new BudgetLedger(budgetPolicy({maxCalls,maxTokens},{}));
 test('budget configuration is bounded, frozen and cannot relax server ceilings',()=>{
- assert.deepEqual(budgetPolicy(undefined,{}),{maxCalls:9,maxTokens:null});
+ assert.deepEqual(budgetPolicy(undefined,{}),{maxCalls:15,maxTokens:null});
  const p=budgetPolicy({maxCalls:4,maxTokens:30},{MAX_SESSION_CALLS:'5',MAX_SESSION_TOKENS:'50'});assert.ok(Object.isFrozen(p));
- for(const value of [null,[],{other:1},{maxCalls:10},{maxCalls:0},{maxCalls:'2'},{maxTokens:0},{maxTokens:Infinity},{maxTokens:1.2}])assert.throws(()=>budgetPolicy(value,{}));
+ for(const value of [null,[],{other:1},{maxCalls:16},{maxCalls:0},{maxCalls:'2'},{maxTokens:0},{maxTokens:Infinity},{maxTokens:1.2}])assert.throws(()=>budgetPolicy(value,{}));
  for(const value of [{maxCalls:6},{maxTokens:51},{maxTokens:null}])assert.throws(()=>budgetPolicy(value,{MAX_SESSION_CALLS:'5',MAX_SESSION_TOKENS:'50'}));
  for(const env of [{MAX_SESSION_CALLS:''},{MAX_SESSION_TOKENS:'bad'},{MAX_SESSION_CALLS:'-1'}])assert.throws(()=>budgetPolicy(undefined,env));
 });

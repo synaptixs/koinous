@@ -82,7 +82,7 @@ function renderReasoning(row){
   row.effortSelect.value=effortKey(row.effortValue);
   row.effortSelect.disabled=busy||!row.id||(!values.length&&!invalid&&row.effortValue!==undefined);
   row.loadReasoning.hidden=!ollama;row.loadReasoning.disabled=busy||!row.id||!model||reasoningQueries.has(key);
-  row.effortStatus.textContent=!row.id?'Choose a provider.':ollama?metadata?.error||(!metadata?'Load this model’s reasoning choices; currently using model default. No inference is requested.':values.length?'Model-reported reasoning controls. Medium is the starting choice when supported.':'No named reasoning controls reported; using model default.'):reported?(values.length?'Model-reported levels supported by this SDK.':'This model reports no effort control.'):(row.provider==='grok'?'This transport does not expose reasoning levels.':'Pinned SDK levels; this model’s support is unverified until its catalog reports it.');
+  row.effortStatus.textContent=!row.id?'Choose a provider.':ollama?metadata?.error||(!metadata?'Load this model’s reasoning choices; currently using model default. No inference is requested.':values.length?'Model-reported reasoning controls. Medium is the starting choice when supported.':'No named reasoning controls reported; using model default.'):reported?(values.length?'Model-reported levels supported by this SDK.':'This model reports no effort control.'):(['grok','gemini'].includes(row.provider)?'This transport does not expose reasoning levels.':'Pinned SDK levels; this model’s support is unverified until its catalog reports it.');
   row.effortError.textContent=invalid?'This reasoning level is not available in the loaded choices. Choose another or Model default.':'';
   row.effortSelect.setAttribute('aria-invalid',String(invalid));return invalid;
 }
@@ -201,7 +201,7 @@ function refresh(preferredAuthor) {
   const unavailableResearch=['web','both'].includes($('researchMode').value)&&!webSearchAvailable;
   const unavailableParticipant=rows.some(row=>!row.id||!participantOptions.some(option=>option.id===row.id));
   const researchEnabled=['wikipedia','web','both'].includes($('researchMode').value),badQuery=researchEnabled&&(!$('researchQuery').value.trim()||$('researchQuery').value.length>300),missingIdea=!$('question').value.trim(),longContext=$('context').value.length>6000;
-  const error = !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>row.provider==='grok'))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>3 ? 'Choose at most three participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
+  const error = !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>['grok','gemini'].includes(row.provider)))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>5 ? 'Choose at most five participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
   $('selectionError').textContent = error || (!inferenceEnabled ? 'Inference is disabled. Saved discussions can still be reviewed.' : '');
   $('run').disabled = busy || historyLoading || feedbackPending || pendingEffort || reviewingSaved || workspaceView!=='new' || !!error || longContext || invalidEffort || !inferenceEnabled;
   if(pendingEffort)$('selectionError').textContent='Loading model or reasoning choices. Wait before starting.';
@@ -223,9 +223,9 @@ function refresh(preferredAuthor) {
   for(const id of ['researchMode','researchQuery']) $(id).disabled = busy;
   $('participantCount').value=String(rows.length>=2?rows.length:2);
   $('participantCount').disabled=busy||!ready;
-  for(const option of $('participantCount').children)if(option.value==='3')option.disabled=participantOptions.length<3;
+  for(const option of $('participantCount').children)if(Number(option.value)>2)option.disabled=participantOptions.length<Number(option.value);
   for(const option of $('workflowMode').children)if(option.value==='targeted')option.disabled=rows.length>2;
-  $('participantCountHint').textContent=rows.length===3?'Three participants use Full discussion. Choose a provider and model for each participant. To use targeted review, choose 2 participants first.':'Default: 2 participants. Choosing 3 uses Full discussion and adds an empty participant row.';
+  $('participantCountHint').textContent=rows.length>2?'Three to five participants use Full discussion. Choose a provider and model for each participant. To use targeted review, choose 2 participants first.':'Default: 2 participants. Choosing 3–5 uses Full discussion and adds an empty participant row.';
   for (const row of rows) {
     const number=rows.indexOf(row)+1;
     row.title.textContent='Participant '+number;
@@ -244,7 +244,7 @@ function refresh(preferredAuthor) {
     const rowError=!row.id?'Choose an available provider.':!modelId?'Choose a model.':modelId.length>128||!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(modelId)?'Enter a valid model ID (up to 128 characters).':row.requiresInstalledModel&&!row.availableModels.includes(modelId)?'Refresh and choose an installed local model.':duplicateModel&&selected.some(other=>other!==row&&other.provider===row.provider&&other.model.value.trim()===modelId)?'Choose different models for this provider.':'';
     row.modelError.textContent=rowError;row.modelPicker.setAttribute('aria-invalid',String(!!rowError));row.model.setAttribute('aria-invalid',String(!!rowError));row.providerSelect.setAttribute('aria-invalid',String(!row.id));
     renderCloudSetup(row);
-    for(const option of row.providerSelect.children)if(option.value)option.disabled=(targeted&&option.value==='grok')||!participantOptions.some(candidate=>candidate.provider===option.value&&!rows.some(other=>other!==row&&other.id===candidate.id));
+    for(const option of row.providerSelect.children)if(option.value)option.disabled=(targeted&&['grok','gemini'].includes(option.value))||!participantOptions.some(candidate=>candidate.provider===option.value&&!rows.some(other=>other!==row&&other.id===candidate.id));
   }
   $('plannedCalls').textContent = targeted?3:rows.length * Number($('rounds').value);
   if (!sessionId) $('maxCalls').textContent = $('plannedCalls').textContent;
@@ -476,7 +476,7 @@ function configureParticipant(row,capability,modelValue) {
   if(modelLists.has(row.provider))showModelChoices(row.provider,modelLists.get(row.provider));
 }
 function addParticipant(capability,modelValue) {
-  if(rows.length>=3)return;
+  if(rows.length>=5)return;
   const key=++nextRow,card=viewNode('div',undefined,'choice participant-choice');
   const title=viewNode('h3'),role=viewNode('span','','participant-role'),providerLabel=viewNode('label','Provider'),providerSelect=viewNode('select');providerSelect.id='participant-provider-'+key;providerLabel.htmlFor=providerSelect.id;
   const placeholder=viewNode('option','Choose provider');placeholder.value='';providerSelect.append(placeholder);
@@ -554,11 +554,11 @@ const configurationReady = fetch('/api/health').then(async response => {
   webSearchAvailable=health.research?.web===true;
   for(const option of $('researchMode').children)if(['web','both'].includes(option.value))option.disabled=!webSearchAvailable;
   $('researchStatus').textContent=webSearchAvailable?'Wikipedia and web search are available. Research is optional and off by default.':'Wikipedia is available. Web search is not configured on this server. Research is optional and off by default.';
-  $('providers').textContent = health.mode === 'mock' ? 'Mock mode · no model calls' : 'OpenAI/Claude: personal or enterprise account login · Ollama: cloud sign-in or local models';
+  $('providers').textContent = health.mode === 'mock' ? 'Mock mode · no model calls' : 'Cloud providers: personal or enterprise account login · Ollama: cloud sign-in or local models';
   participantOptions=(health.availableParticipants||health.availableProviders).map(option=>({...option,provider:option.provider||option.id}));
   providerOptions=[...new Set(participantOptions.map(option=>option.provider))].map(id=>({id,label:health.availableProviders?.find(option=>option.id===id)?.label||participantOptions.find(option=>option.provider===id).label}));
-  const ids=health.agents.filter(id=>participantOptions.some(option=>option.id===id)&&($('workflowMode').value!=='targeted'||participantOptions.find(option=>option.id===id).provider!=='grok')).slice(0,2);
-  while(ids.length<2){const next=participantOptions.find(option=>!ids.includes(option.id)&&($('workflowMode').value!=='targeted'||option.provider!=='grok'));if(!next)break;ids.push(next.id);}
+  const ids=health.agents.filter(id=>participantOptions.some(option=>option.id===id)&&($('workflowMode').value!=='targeted'||participantOptions.find(option=>option.id===id).provider!=='grok'&&participantOptions.find(option=>option.id===id).provider!=='gemini')).slice(0,2);
+  while(ids.length<2){const next=participantOptions.find(option=>!ids.includes(option.id)&&($('workflowMode').value!=='targeted'||!['grok','gemini'].includes(option.provider)));if(!next)break;ids.push(next.id);}
   setParticipants({providers:ids,models:{}});
   ready = true; refresh();
 }).catch(() => { $('providers').textContent = 'Provider configuration unavailable'; refresh(); });
@@ -569,8 +569,8 @@ for(const id of ['question','context','acceptanceChecks','researchQuery'])$(id).
 $('intervene').oninput=()=>{feedbackNotice='';renderFeedback();};$('prepareFeedback').onclick=prepareFollowup;
 $('participantCount').onchange=()=>{
   const count=Number($('participantCount').value),author=$('author').value;
-  if(busy||!ready||![2,3].includes(count)||(count===3&&participantOptions.length<3)){refresh();return;}
-  if(count===3)$('workflowMode').value='discussion';
+  if(busy||!ready||![2,3,4,5].includes(count)||(participantOptions.length<count)){refresh();return;}
+  if(count>2)$('workflowMode').value='discussion';
   while(rows.length<count)addParticipant();
   rows.splice(count);$('participantChoices').replaceChildren(...rows.map(row=>row.card));refresh(author);
 };

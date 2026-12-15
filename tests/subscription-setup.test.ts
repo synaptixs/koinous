@@ -39,7 +39,7 @@ test('real startup requires explicit opt-in and at least one subscription; Grok 
  await assert.rejects(preparePersonalDiscussion([],never),/disabled/);assert.equal(calls,0);assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');
  await assert.rejects(preparePersonalDiscussion(['--enable-inference'],async()=>ok('API key'),()=>{}),/No OpenAI\/Claude provider account/);assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');
  const app=await preparePersonalDiscussion(['--enable-inference'],ready);
- assert.equal(app.mode,'real');assert.equal(process.env.KOINOUS_PROVIDERS,'codex,claude');assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'grok');assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'0');assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'1');
+ assert.equal(app.mode,'real');assert.equal(process.env.KOINOUS_PROVIDERS,'codex,claude');assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'grok,gemini');assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'0');assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'1');
  assert.equal(app.engine.sessions.size,0);await app.shutdown();
 });
 
@@ -53,7 +53,7 @@ for(const available of ['codex','claude'] as const)for(const failure of ['missin
   return failure==='signed-out'?{code:1,stdout:'SECRET',stderr:'SECRET'}:ok(p==='codex'?'Logged in using an API key':'{"loggedIn":true,"authMethod":"api_key"}');
  },s=>logs.push(s));t.after(()=>app.shutdown());
  assert.deepEqual(calls,['codex:status','claude:status']);assert.equal(process.env.KOINOUS_PROVIDERS,available);
- assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,missing+',grok');
+ assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,missing+',grok,gemini');
  assert.match(logs.join('\n'),new RegExp(missing+': skipped'));assert.doesNotMatch(logs.join('\n'),/SECRET/);
  let status=0,payload='';
  const response={writeHead(code:number){status=code;},end(body:string){payload=body;}} as unknown as ServerResponse;
@@ -85,6 +85,15 @@ test('OpenAI-only startup requires Codex subscription, never checks Claude and f
  await assert.rejects(preparePersonalDiscussion(args,async()=>ok('Logged in using an API key')),/Codex account/);
  assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');
  const app=await preparePersonalDiscussion(args,async(p,a)=>{calls.push(p+':'+a);return ok('Logged in using ChatGPT');});
- assert.deepEqual(calls,['codex:status']);assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'claude,grok,ollama-local,ollama-cloud');assert.equal(process.env.KOINOUS_PROVIDERS,'codex');assert.equal(app.engine.sessions.size,0);
+ assert.deepEqual(calls,['codex:status']);assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'claude,grok,ollama-local,ollama-cloud,gemini');assert.equal(process.env.KOINOUS_PROVIDERS,'codex');assert.equal(app.engine.sessions.size,0);
  await app.shutdown();process.env.KOINOUS_ENABLE_INFERENCE='0';
+});
+
+test('explicit Grok and Gemini startup exposes both without provisioning a VM or sending a prompt',async t=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs');const {join}=await import('node:path');const {tmpdir}=await import('node:os');
+ const before={...process.env},root=mkdtempSync(join(tmpdir(),'synqo-provider-startup-'));mkdirSync(join(root,'bundle'));writeFileSync(join(root,'package.json'),JSON.stringify({name:'@google/gemini-cli',version:'0.65.0'}));const cli=join(root,'bundle/gemini.js');writeFileSync(cli,'throw Error("must never run at startup");');process.env.GEMINI_CLI_PATH=cli;process.env.GEMINI_MODEL='gemini-explicit-fixture';
+ t.after(()=>{for(const k of Object.keys(process.env))if(!(k in before))delete process.env[k];Object.assign(process.env,before);rmSync(root,{recursive:true,force:true});});
+ const calls:string[]=[];const app=await preparePersonalDiscussion(['--enable-inference','--with-grok','--with-gemini'],async(p,a)=>{calls.push(p+':'+a);return ready(p,a);},()=>{});t.after(()=>app.shutdown());
+ assert.deepEqual(calls,['codex:status','claude:status']);assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'1');assert.equal(process.env.KOINOUS_DISABLED_PROVIDERS,'');assert.equal(app.engine.sessions.size,0);
+ let payload='';await app.handler({method:'GET',url:'/api/health',headers:{}} as IncomingMessage,{writeHead(){},end(body:string){payload=body;}} as unknown as ServerResponse);const health=JSON.parse(payload);assert.ok(health.availableProviders.some((p:any)=>p.id==='grok'));assert.equal(health.availableProviders.find((p:any)=>p.id==='gemini').defaultModel,'gemini-explicit-fixture');
 });

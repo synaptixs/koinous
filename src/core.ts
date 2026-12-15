@@ -23,10 +23,10 @@ import type {Selection} from './selection.ts';
 import {usageSummary} from './provider-runtime.ts';
 import {knowledgePrompt} from './knowledge-pack.ts';
 import type {KnowledgePack} from './knowledge-pack.ts';
-export type AgentId = 'codex' | 'claude' | 'grok' | 'ollama-local' | 'ollama-cloud';
+export type AgentId = 'codex' | 'claude' | 'grok' | 'gemini' | 'ollama-local' | 'ollama-cloud';
 // Preserve the original default roster; supporting a provider does not select it.
 export const AGENTS = ['codex', 'claude', 'grok'] as const;
-export const PROVIDER_LABELS:Record<AgentId,string> = {codex:'OpenAI Codex',claude:'Anthropic Claude',grok:'Grok Build','ollama-local':'Ollama Local','ollama-cloud':'Ollama Cloud'};
+export const PROVIDER_LABELS:Record<AgentId,string> = {codex:'OpenAI Codex',claude:'Anthropic Claude',grok:'Grok Build',gemini:'Google Gemini','ollama-local':'Ollama Local','ollama-cloud':'Ollama Cloud'};
 export const SUPPORTED_PROVIDERS = Object.keys(PROVIDER_LABELS) as AgentId[];
 export type Round = 1 | 2 | 3;
 export type Entry = Reply & {agent: ParticipantId; round: Round; stage?:'draft'|'review'|'revision'; durationMs?: number;validation?:ResponseValidation;position?:Position|null};

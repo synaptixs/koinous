@@ -2,7 +2,7 @@
 
 **Discuss an idea with multiple models, compare their reasoning, and keep the disagreements visible.**
 
-synqo (formerly Koinous) is a local-first application for a bounded discussion between two or three
+synqo (formerly Koinous) is a local-first application for a bounded discussion among two to five
 model participants. Start with an idea, optionally add context, then review an
 attributed recommendation, alternatives, risks, and next steps.
 
@@ -299,8 +299,7 @@ Choose **Full discussion** to retain the earlier symmetric workflow:
 | **2 · Peer review** | Examine each available peer's arguments | Adopted, rejected, or unresolved points with reasons |
 | **3 · Revised position** | Respond to critiques and state a final position | An attributed recommendation and decision brief |
 
-A full discussion uses **six application calls for two participants**, or **nine
-for three**. Shorter runs are exploratory. These bounds count application calls,
+A full discussion uses **six application calls for two participants**, or **fifteen for five**. Shorter runs are exploratory. These bounds count application calls,
 not hidden provider or SDK work. There is no extra model call to synthesize the result.
 
 An idea alone is enough. Optional Wikipedia retrieval provides up to five background

@@ -34,6 +34,7 @@ const mode=options.mode || process.env.MODE || 'mock';
 if(!['mock','real'].includes(mode))throw new Error('MODE must be mock or real');
 const initial:Selection=options.defaults ?? {providers: defaultParticipants(), models: modelDefaults()};
 const defaults=Object.freeze({providers:Object.freeze([...initial.providers]),models:Object.freeze({...initial.models}),...(initial.efforts?{efforts:Object.freeze({...initial.efforts})}:{})});
+const configuredModels=defaults.models;
 const providers=[...resolveSelection(undefined,defaults,true).providers];
 assertProvidersEnabled(providers);
 const factory=options.adapterFactory ?? createAdapters;
@@ -84,7 +85,7 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
     if(req.method==='GET'&&url.pathname==='/api/models'){
       const provider=url.searchParams.get('provider')||'';
       const reasoningModel=url.searchParams.get('model');
-      if(!['codex','claude','grok','ollama-local','ollama-cloud'].includes(provider)||!enabledProviders().includes(provider as import('./core.ts').AgentId))return json(res,400,{error:'Choose an enabled provider'});
+      if(!['codex','claude','grok','gemini','ollama-local','ollama-cloud'].includes(provider)||!enabledProviders().includes(provider as import('./core.ts').AgentId))return json(res,400,{error:'Choose an enabled provider'});
       if(reasoningModel!==null){
         if(!isOllama(provider))return json(res,400,{error:'Model reasoning metadata is available here for Ollama only'});
         if(!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/.test(reasoningModel))return json(res,400,{error:'Choose a valid model ID'});
@@ -97,14 +98,14 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
         try{return json(res,200,await (options.modelCatalog??providerModelCatalog)(provider));}
         catch{return json(res,503,{error:'Model catalog unavailable. Check the provider login, then Refresh models. No prompt was sent.'});}
       }
-      if(provider==='grok'){const model=defaults.models.grok;return json(res,200,{provider,models:model?[model]:[],labels:{},total:model?1:0,truncated:false,source:'server-configuration',availabilityVerified:false,inferencePerformed:false});}
+      if(provider==='grok'||provider==='gemini'){const model=configuredModels[provider];return json(res,200,{provider,models:model?[model]:[],labels:{},total:model?1:0,truncated:false,source:'server-configuration',availabilityVerified:false,inferencePerformed:false});}
       if(!isOllama(provider))return json(res,400,{error:'Choose an enabled provider'});
       // Explicit metadata refresh only; mock mode must not touch a real daemon.
       if(mode==='mock')return json(res,200,{provider,models:provider==='ollama-local'?['demo-local:small','demo-local:large']:['demo-cloud:small','demo-cloud:large'],total:2,truncated:false,unsupported:0,source:'mock',inferencePerformed:false});
       try{return json(res,200,await ollamaModels(provider,options.ollamaFetch));}
       catch{return json(res,503,{error:'Ollama model list unavailable. Start Ollama and register models, then refresh. No inference was requested.'});}
     }
-    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{status:'ok',mode,reasoningLevels:REASONING_LEVELS,research:researchAvailability(),...(enabledProviders().includes('ollama-cloud')?{ollamaCloudSetup:ollamaCloudSetup()}:{}),providerAccountTypes:['personal','enterprise'],workspaceVerified:false,agents:providers,availableProviders:enabledProviders().map(id=>({id,label:PROVIDER_LABELS[id],defaultModel:defaults.models[id] || ''})),availableParticipants:PARTICIPANTS.filter(id=>enabledProviders().includes(providerFor(id))).map(id=>({id,provider:providerFor(id),modelDiscovery:true,group:isOllama(providerFor(id))?'ollama':undefined,requiresInstalledModel:providerFor(id)==='ollama-local',effortMode:isOllama(providerFor(id))?'model-default':'role',label:PROVIDER_LABELS[providerFor(id)]+(id===providerFor(id)?' · Participant 1':' · Participant 2'),defaultModel:defaults.models[id]||''})),authentication:mode==='real'?'subscription':'mock',inferenceEnabled:mode==='mock'||process.env.KOINOUS_ENABLE_INFERENCE==='1',maxRounds:3,maxCalls:providers.length*3,readOnly:true});
+    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{status:'ok',mode,reasoningLevels:REASONING_LEVELS,research:researchAvailability(),...(enabledProviders().includes('ollama-cloud')?{ollamaCloudSetup:ollamaCloudSetup()}:{}),providerAccountTypes:['personal','enterprise'],workspaceVerified:false,agents:providers,availableProviders:enabledProviders().map(id=>({id,label:PROVIDER_LABELS[id],defaultModel:configuredModels[id] || ''})),availableParticipants:PARTICIPANTS.filter(id=>enabledProviders().includes(providerFor(id))).map(id=>({id,provider:providerFor(id),modelDiscovery:true,group:isOllama(providerFor(id))?'ollama':undefined,requiresInstalledModel:providerFor(id)==='ollama-local',effortMode:isOllama(providerFor(id))?'model-default':'role',label:PROVIDER_LABELS[providerFor(id)]+(id===providerFor(id)?' · Participant 1':' · Participant 2'),defaultModel:defaults.models[id]||configuredModels[providerFor(id)]||''})),authentication:mode==='real'?'subscription':'mock',inferenceEnabled:mode==='mock'||process.env.KOINOUS_ENABLE_INFERENCE==='1',maxRounds:3,maxCalls:providers.length*3,readOnly:true});
     if(req.method==='GET'&&url.pathname==='/api/sessions'){
       const query=historyQuery(url.searchParams);
       const found=saved.list();
