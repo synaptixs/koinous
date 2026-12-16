@@ -104,13 +104,13 @@ Other operating systems and new-account browser login flows remain unverified.
 
 ## Ollama Cloud + Local
 
-Use a current [Ollama](https://ollama.com/download) release with `/api/tags` and
-`/api/show` location metadata and text-completion capabilities. Start the app/daemon.
-Local models must already be downloaded; Cloud model entries must be registered
-with that daemon. Choose models in Ollama first. synqo never pulls models or
-starts sign-in. Cloud additionally requires `ollama signin` with your intended
-Ollama account; it uses Ollama's [local authenticated API path](https://docs.ollama.com/api/authentication),
-not the direct cloud API-key path.
+Use a current [Ollama](https://ollama.com/download) release supporting native cloud
+source selectors, cloud-status/account metadata and `/api/show` (metadata-only
+acceptance tested with0.40.21). Start the app/daemon. Local models must already be
+downloaded. Cloud discovery reuses the existing `ollama signin` account; Synqo
+checks that cloud features are enabled and the login is confirmed before reading
+the official cloud catalog. No cloud model registration, download or API key is
+required. Synqo never starts a sign-in or sends a prompt when loading models.
 
 ```sh
 npm ci
@@ -120,7 +120,7 @@ npm run start:real -- --enable-inference --ollama-only
 This launcher does not require OpenAI or Claude login. It starts a server, with no
 model prompts until **Start discussion**. Open http://127.0.0.1:3030 and choose
 **Ollama Local** or **Ollama Cloud** in a participant's **Provider** selector. Click
-**Refresh models** in that row to check availability without inference. Local
+**Load models** for Cloud or **Refresh models** for Local to read metadata without inference. Local
 discussions cannot start until installed models are found; only listed local models can be used.
 If none are installed or Ollama is unavailable, choose Cloud or another provider.
 The picker shows two rows, numbered once across all providers. Each row selects
@@ -134,36 +134,32 @@ discussions retain their original count and models in read-only review.
 The ordinary Codex + Claude launcher also exposes Ollama
 for mixed selections; `--openai-only` disables it.
 
-**Refresh models** reads only the local registry. Cloud names are daemon model
-names, which can differ from direct cloud API names. If the list is empty, add the
-model through Ollama outside synqo and refresh. The **Cloud models** list includes
-three **Set up** examples even when no cloud models are registered:
-`gpt-oss:20b-cloud`, `gpt-oss:120b-cloud` and `gemma4:cloud`. These CLI aliases were
-checked against the official model pages on 2026-11-05. Use **Browse all cloud
-models** for Ollama's full catalog; examples do not establish account access or quota.
+For **Ollama Cloud**, click **Load models** and choose a returned model. The list
+comes from the [official catalog](https://docs.ollama.com/cloud/models), after the
+local daemon confirms its active account. It includes completion-capable entries
+and existing registered cloud aliases, sorted deterministically by native selector.
+Model access and quota remain unverified. **Refresh models** reads the catalog
+again without replacing a selected/custom/saved ID. Empty/failing catalogs show
+an explicit error or empty count; no three-example fallback is substituted.
 
-Choose an example to see its exact terminal instructions. For the default daemon:
+Canonical cloud IDs preserve upstream tags through Ollama's native routing syntax:
+`gpt-oss:20b` becomes `gpt-oss:20b-cloud`; `glm-5.3-flash` becomes
+`glm-5.3-flash:cloud`. These selectors work without local manifests. Metadata and
+later execution stay on the signed-in local daemon, whose native parser forces
+cloud routing. The official catalog is public metadata; it receives no account
+credentials. Synqo does not claim a public entry establishes account entitlement.
 
-```sh
-ollama signin
-ollama pull gpt-oss:20b-cloud
-ollama ls
-```
+**Load reasoning choices** reads only native metadata, including unregistered
+cloud models. No model is loaded or run. Local continues to list installed models
+and cannot execute an explicit cloud selector. Previously registered aliases
+retain their declared `remote_host`/`remote_model` validation; arbitrary local names
+ending in “cloud” are not reclassified. Existing saved sessions reopen offline.
 
-Sign in only if needed. `pull` registers this cloud reference for synqo's local-daemon
-integration; these commands do not send a model prompt. Keep Ollama running, then
-return to synqo and click **Refresh models**. The example changes from **Set up**
-to **Registered** once the daemon reports it. Starting with an example stays blocked
-until that confirmation. Two cloud participants must use different model IDs.
-The app displays commands and does not execute them, install models or start login.
-For a custom `KOINOUS_OLLAMA_URL`, displayed commands include `OLLAMA_HOST` so they
-target that same daemon. Invalid endpoints produce no executable setup commands.
-
-References: [cloud setup](https://docs.ollama.com/cloud),
-[CLI commands](https://docs.ollama.com/cli),
-[GPT-OSS 20B](https://ollama.com/library/gpt-oss:20b-cloud),
-[GPT-OSS 120B](https://ollama.com/library/gpt-oss:120b-cloud),
-[Gemma 4](https://ollama.com/library/gemma4:cloud).
+The Cloud account help contains no manual pull/registration commands. Legacy setup
+fields remain in the health API for compatibility, with `registrationRequired:false`;
+they do not populate or block the new picker. Keep Ollama running and signed in.
+If cloud features are disabled, the account is signed out or the daemon lacks the
+required metadata support, discovery fails without starting login or changing policy.
 
 Refreshing one local slot updates
 all rows currently using Local; a missing model blocks starting a discussion while

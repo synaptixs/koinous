@@ -43,6 +43,86 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
+### Ollama Cloud catalog without model registration (2026-12-16)
+
+This supersedes the November 5 registration-help flow retained below as history.
+**Load models** checks the existing loopback Ollama daemon's cloud policy and
+signed-in identity, then reads the official public cloud inventory. Synqo sends
+no account credential to the catalog service and exposes no identity/email/plan
+in its response. The catalog is provider-wide, not an account entitlement claim.
+Models declaring text completion are offered with exact native cloud-source
+selectors, including upstream version/size tags. Existing structurally declared
+Cloud aliases remain compatible; local models stay in the Local provider.
+The picker no longer presents setup examples or registration/download commands.
+
+Modern Ollama can resolve an explicit native `:cloud`/`:tag-cloud` source without
+a local manifest. Metadata readiness and reasoning accept that API contract when
+legacy remote fields are absent; arbitrary aliases still require structural
+remote metadata, and explicit cloud sources are refused through Ollama Local.
+No change to Spine, saved-session schemas, KGs, dependencies or inference flags.
+Legacy setup metadata fields remain available for API compatibility.
+
+Requests are bounded to4MB and10 seconds;200 displayed IDs retain real totals,
+truncation and omitted non-chat/invalid entries. Public and registry reads cancel
+and await sibling cleanup on failure. Catalog discovery is single-flight, cancels
+on disconnect/shutdown, and blocks discussion dispatch until cleanup finishes.
+Same-origin loopback/action-header guards accept no prompt, credentials, endpoint
+or path override. Mock uses synthetic metadata; protected tenant routes stay denied.
+Page load and saved-session reopening do no account discovery or model selection.
+
+Read-only native acceptance on Ollama0.40.21 found27 completion-capable cloud
+models and omitted1 non-chat model. Model-specific reasoning and adapter readiness
+passed without registering, downloading or running models. The first check used
+the workstation's already active login, which differed from the requested account.
+After the user completed official Ollama sign-in, the daemon confirmed a nonempty
+identity and an exact normalized match to the requested email. Browser acceptance
+then loaded27 of27 Cloud models with1 unsupported entry omitted and confirmed the
+existing account login. No model was auto-selected, and Start remained disabled.
+No discussion, model prompt, pull or inference has been submitted.
+
+Final full `npm run check` passed: TypeScript,861 Node tests (0 skipped), Python
+guest22, egress15, knowledge21 (1 skipped) and consumer33 (19 skipped). An earlier
+full run hit the existing synthetic worker fixture's PID-before-SIGTERM-handler
+readiness race; that failure was retained, the isolated test passed, and the
+complete rerun passed without changing the worker or its fixture. Tests used an
+isolated HOME and pinned native/VM/Spine fixtures. Preservation hashes match the
+existing environment, registry,1350 snapshot files,268 saved-session files,92
+Spine knowledge files and4 Ollama manifests; Spine HEAD/status/diff are unchanged.
+The mismatched native account was signed out at the user's request; the requested
+account is now connected through official Ollama browser authentication. The main
+app was subsequently restarted on3030 using the actual `npm run demo:live --
+--with-grok --with-gemini` launcher, preserving existing accounts. Browser acceptance
+on3030 loaded27 of27 Cloud models with1 unsupported entry omitted, no automatic
+selection and Start disabled. The obsolete3032 preview was stopped. Main read-only
+APIs expose3 registered KGs and19 saved discussions. All preservation hashes/counts
+still match; no new discussion, prompt or inference was submitted. This local
+runtime update does not claim the feature branch is merged or delivered as a PR.
+
+PKG was measured before edits against clean1c55e17. Callers/docs: ollamaModels6/0,
+ollamaReasoning2/0, OllamaAdapter.prepare2/0, ollamaCloudSetup4/0,
+createApplication34/2, renderCloudSetup1/1, populateModelPicker4/1,
+showModelChoices2/1, UI refresh33/1, addParticipant4/1,
+AccountModelDiscovery3/0, run2/0, shutdown1/0. All results were untruncated.
+TypeScript/JavaScript untraced calls are not tracked; caller counts are a floor.
+Regression gaps identified server/demo/secure entry points and UI restoration,
+navigation, follow-up and participant selection; existing and added tests exercise
+these paths. Focused coverage includes account/policy failures, exact source tags,
+metadata privacy, bounded catalogs, locality, cancellation and zero dispatch.
+
+Pre-delivery review found and fixed a presentation regression: synthetic Cloud
+catalogs had lost the demo label while Local and other providers retained theirs.
+The status now renders the owning catalog's mock source honestly, without claiming
+an account login; real catalog status still confirms only authentication. Existing
+UI regressions now assert that distinction. A fresh PKG query on the working tree
+measured showModelChoices2 callers/1 doc, untruncated; untraced JavaScript calls
+remain not tracked. Regression gaps list9 UI symbols (configuration, participant
+changes, restoration, navigation and follow-up); the existing UI suite exercises
+those paths through its VM-rendered app harness, which the static graph does not
+recognize as direct calls. No additional inference acceptance was performed.
+The post-review full gate passed again:861 Node tests (0 skipped), Python guest22,
+egress15, knowledge21 (1 skipped) and consumer33 (19 skipped), plus TypeScript and
+`git diff --check`. The known worker-fixture race did not recur in this run.
+
 ### Account-backed Grok and Antigravity model discovery (2026-12-16)
 
 The former Grok/Gemini `/api/models` branch returned only a configured server

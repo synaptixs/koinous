@@ -36,8 +36,58 @@ function location(data:Record<string,unknown>):OllamaProvider{
  if(url.origin!=='https://ollama.com'||url.username||url.password||!['/','/api','/api/'].includes(url.pathname)||url.search||url.hash)throw new ProviderFailure('configuration','Only official Ollama Cloud models are supported');
  return 'ollama-cloud';
 }
-export async function ollamaModels(provider:OllamaProvider,load:Fetch=fetch,endpoint=ollamaEndpoint()){
- const data=await request(endpoint,'/api/tags',load,AbortSignal.timeout(10_000));
+// Native source selectors are part of Ollama's model-reference API, not a
+// guess from an arbitrary alias name. Registered aliases still use remote metadata.
+export function ollamaCloudSource(model:string):string|null{
+ const at=model.lastIndexOf(':');if(at<=model.lastIndexOf('/'))return null;
+ const suffix=model.slice(at+1),lower=suffix.toLowerCase();
+ if(lower==='cloud')return model.slice(0,at);
+ if(lower.endsWith('-cloud'))return model.slice(0,-6);
+ return null;
+}
+export function ollamaCloudName(upstream:string):string{
+ if(!validName(upstream)||ollamaCloudSource(upstream)||upstream.toLowerCase().endsWith(':local'))throw new ProviderFailure('protocol_violation','Invalid Ollama cloud catalog model');
+ const model=upstream+(upstream.lastIndexOf(':')>upstream.lastIndexOf('/')?'-cloud':':cloud');
+ if(!validName(model))throw new ProviderFailure('protocol_violation','Invalid Ollama cloud catalog model');return model;
+}
+async function requireCloudAccount(load:Fetch,endpoint:string,signal:AbortSignal){
+ const status=await request(endpoint,'/api/status',load,signal);
+ if((status.cloud as {disabled?:unknown}|undefined)?.disabled!==false)throw new ProviderFailure('configuration','Ollama Cloud is disabled or unavailable on this daemon');
+ const account=await request(endpoint,'/api/me',load,signal,{});
+ if(typeof account.name!=='string'||!account.name.trim())throw new ProviderFailure('authentication','Existing Ollama account login could not be confirmed');
+ // Identity, email, avatar, plan and signin URLs never leave this integration.
+}
+export const OLLAMA_CLOUD_CATALOG_URL='https://ollama.com/api/tags';
+async function cloudCatalog(load:Fetch,cloudLoad:Fetch,endpoint:string,signal:AbortSignal){
+ await requireCloudAccount(load,endpoint,signal);
+ // Public provider metadata only. Authentication and later execution belong to
+ // the signed-in loopback daemon; no account credential reaches the catalog host.
+ const catalogURL=new URL(OLLAMA_CLOUD_CATALOG_URL);
+ const abort=new AbortController(),owned=AbortSignal.any([signal,abort.signal]);
+ const reads=[request(catalogURL.origin,catalogURL.pathname,cloudLoad,owned),request(endpoint,'/api/tags',load,owned)];
+ let catalog:Record<string,unknown>,registry:Record<string,unknown>;
+ try{[catalog,registry]=await Promise.all(reads);}finally{abort.abort();await Promise.allSettled(reads);}
+ if(!Array.isArray(catalog.models)||!Array.isArray(registry.models))throw new ProviderFailure('protocol_violation','Ollama cloud model list is invalid');
+ const models:string[]=[],labels:Record<string,string>={};let unsupported=0;
+ for(const raw of catalog.models){
+  try{if(!raw||typeof raw!=='object')throw Error();const item=raw as Record<string,unknown>;
+   if(!Array.isArray(item.capabilities)||!item.capabilities.includes('completion')||!validName(item.name))throw Error();
+   const id=ollamaCloudName(item.name);if(!models.includes(id)){models.push(id);labels[id]=item.name;}
+  }catch{unsupported++;}
+ }
+ for(const raw of registry.models){
+  try{if(!raw||typeof raw!=='object')throw Error();const item=raw as Record<string,unknown>;
+   if(location(item)!=='ollama-cloud')continue;if(!validName(item.name)||Array.isArray(item.capabilities)&&!item.capabilities.includes('completion'))throw Error();
+   if(!models.includes(item.name)){models.push(item.name);labels[item.name]=item.name;}
+  }catch{unsupported++;}
+ }
+ models.sort();
+ return {provider:'ollama-cloud',models:models.slice(0,200),labels:Object.fromEntries(models.slice(0,200).map(id=>[id,labels[id]!])),total:models.length,truncated:models.length>200,unsupported,omitted:unsupported,source:'ollama-cloud-catalog',authentication:'passed',availabilityVerified:false as const,inferencePerformed:false as const};
+}
+export async function ollamaModels(provider:OllamaProvider,load:Fetch=fetch,endpoint=ollamaEndpoint(),cloudLoad:Fetch=fetch,signal:AbortSignal=AbortSignal.timeout(10000)){
+ endpoint=ollamaEndpoint(endpoint);const bounded=AbortSignal.any([signal,AbortSignal.timeout(10000)]);
+ if(provider==='ollama-cloud')return await cloudCatalog(load,cloudLoad,endpoint,bounded);
+ const data=await request(endpoint,'/api/tags',load,bounded);
  if(!Array.isArray(data.models))throw new ProviderFailure('protocol_violation','Ollama model list is invalid');
  const models:string[]=[];let unsupported=0;
  for(const raw of data.models){
@@ -46,7 +96,7 @@ export async function ollamaModels(provider:OllamaProvider,load:Fetch=fetch,endp
   try{if(!validName(item.name))throw Error();if(location(item)===provider)models.push(item.name);}catch{unsupported++;}
  }
  const unique=[...new Set(models)].sort();
- return {provider,models:unique.slice(0,200),total:unique.length,truncated:unique.length>200,unsupported,source:'local-ollama-registry',inferencePerformed:false};
+ return {provider,models:unique.slice(0,200),labels:{},total:unique.length,truncated:unique.length>200,unsupported,omitted:unsupported,source:'local-ollama-registry',availabilityVerified:false as const,inferencePerformed:false as const};
 }
 function thinkingValues(metadata:Record<string,unknown>):Array<string|boolean>{
  const thinking=metadata.thinking as {values?:unknown}|undefined;
@@ -54,10 +104,21 @@ function thinkingValues(metadata:Record<string,unknown>):Array<string|boolean>{
  if(thinking.values.length>32)throw new ProviderFailure('protocol_violation','Ollama reasoning metadata exceeds supported bounds');
  return [...new Set(thinking.values.filter((value):value is string|boolean=>typeof value==='boolean'||typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(value)))];
 }
+async function modelMetadata(provider:OllamaProvider,model:string,load:Fetch,endpoint:string,signal:AbortSignal){
+ const cloudSource=ollamaCloudSource(model);
+ if(provider==='ollama-local'&&cloudSource)throw new ProviderFailure('configuration','An explicit cloud source cannot be used through Ollama Local');
+ if(provider==='ollama-cloud'&&cloudSource)await requireCloudAccount(load,endpoint,signal);
+ const metadata=await request(endpoint,'/api/show',load,signal,{model});
+ const reported=location(metadata);
+ // A native explicit :cloud source is routed remotely by the daemon even when
+ // its new /api/show schema omits legacy remote_host / remote_model fields.
+ const virtualCloud=provider==='ollama-cloud'&&cloudSource&&metadata.remote_host===undefined&&metadata.remote_model===undefined;
+ if(!virtualCloud&&reported!==provider)throw new ProviderFailure('configuration','Model location does not match the selected provider');
+ return metadata;
+}
 export async function ollamaReasoning(provider:OllamaProvider,model:string,load:Fetch=fetch,endpoint=ollamaEndpoint()){
  if(!validName(model))throw new ProviderFailure('configuration','Choose an explicit Ollama model ID');
- const metadata=await request(endpoint,'/api/show',load,AbortSignal.timeout(10_000),{model});
- if(location(metadata)!==provider)throw new ProviderFailure('configuration','Model location does not match the selected provider');
+ const metadata=await modelMetadata(provider,model,load,ollamaEndpoint(endpoint),AbortSignal.timeout(10000));
  return {provider,model,values:thinkingValues(metadata),source:'local-ollama-metadata',inferencePerformed:false};
 }
 export class OllamaAdapter implements Adapter{
@@ -71,8 +132,7 @@ export class OllamaAdapter implements Adapter{
   this.id=provider;this.model=model;this.load=load;this.endpoint=endpoint;this.effort=effort;
  }
  async prepare(signal:AbortSignal){
-  const metadata=await request(this.endpoint,'/api/show',this.load,signal,{model:this.model});
-  if(location(metadata)!==this.id)throw new ProviderFailure('configuration',`Selected model does not belong to ${this.id}; choose the matching Local or Cloud option`);
+  const metadata=await modelMetadata(this.id,this.model,this.load,ollamaEndpoint(this.endpoint),signal);
   if(!Array.isArray(metadata.capabilities)||!metadata.capabilities.includes('completion'))throw new ProviderFailure('configuration','Ollama model must declare text completion capability; update Ollama if metadata is unavailable');
   if(this.effort!==null&&!thinkingValues(metadata).includes(this.effort))throw new ProviderFailure('configuration','Selected reasoning level is not reported by this Ollama model; refresh reasoning choices');
  }

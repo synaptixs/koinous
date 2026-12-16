@@ -56,11 +56,11 @@ export async function grokModels(signal:AbortSignal,options:{runtime?:Pick<GrokV
  }finally{await runtime.dispose();}
 }
 export type AccountCatalogLoader=(provider:AccountCatalogProvider,signal:AbortSignal)=>Promise<ModelCatalog>;
-export class AccountModelDiscovery{
- private readonly checks=new Map<AccountCatalogProvider,{abort:AbortController;task:Promise<ModelCatalog>}>();private stopped=false;private readonly load:AccountCatalogLoader;
- constructor(load:AccountCatalogLoader=accountModelCatalog){this.load=load;}
+export class AccountModelDiscovery<P extends string=AccountCatalogProvider>{
+ private readonly checks=new Map<P,{abort:AbortController;task:Promise<ModelCatalog>}>();private stopped=false;private readonly load:(provider:P,signal:AbortSignal)=>Promise<ModelCatalog>;
+ constructor(load:(provider:P,signal:AbortSignal)=>Promise<ModelCatalog>){this.load=load;}
  pending(){return this.checks.size>0;}
- async run(provider:AccountCatalogProvider,signal:AbortSignal){
+ async run(provider:P,signal:AbortSignal){
   if(this.stopped||this.checks.has(provider))throw unavailable();signal.throwIfAborted();
   const abort=new AbortController(),bounded=AbortSignal.any([signal,abort.signal,AbortSignal.timeout(provider==='grok'?300000:45000)]);
   const task=Promise.resolve().then(()=>this.load(provider,bounded));this.checks.set(provider,{abort,task});

@@ -215,6 +215,37 @@ P2/P5 completion; P2 was separately accepted through UKG (PR31), while P5 remain
 deferred.
 
 
+## Ollama Cloud catalog without local registration
+
+Cloud discovery uses the configured literal loopback daemon's `GET /api/status`
+and `POST /api/me` with an empty object. Cloud must be explicitly enabled and an
+active login confirmed. Identity, email, plan and signin URLs are discarded. Then
+one bounded request reads `https://ollama.com/api/tags`, the official public cloud
+catalog, while `/api/tags` on the local daemon preserves existing cloud aliases.
+No API key, account credential, endpoint override or browser cookie is sent to the
+public catalog. Redirects and non-loopback daemon endpoints remain refused. Neither
+recommendation subsets nor the three legacy examples substitute for the full list.
+
+Only provider-declared completion entries populate the public list. Native model
+source selectors preserve exact upstream tags; registered aliases keep their own
+structural remote metadata. IDs are deduplicated and sorted; up to200 are shown
+with true total/truncation and unsupported counts. Login/catalog access does not
+certify execution entitlement or quota. No `/api/pull`, chat, generate, embed or
+model-creation operation occurs during discovery, reasoning or readiness checks.
+The daemon's current cloud selector schema omits legacy remote location fields in
+`/api/show`; Synqo therefore honors native explicit source semantics at the owning
+integration, while still refusing cloud selectors through Ollama Local and checking
+registered aliases against official remote-host metadata. No renderer infers location.
+
+The cloud route uses the account-discovery local Host/origin/peer and action-header
+boundary on all platforms. Protected tenant routes remain denied. Discovery shares
+the bounded single-flight controller used by native account catalogs, supports
+abort/shutdown and blocks discussion dispatch until cleanup. The metadata window
+is10 seconds; outer controller cleanup is awaited. Local discovery and historical
+saved-session schema stay unchanged. Unsupported/signed-out/disabled-cloud states
+fail without registration, sign-in, public-catalog fallback or inference. Existing
+health setup fields remain compatible; the picker never uses registration examples.
+
 ## Account model discovery without inference
 
 Only an explicit **Load models / Refresh models** action reads the Grok or
