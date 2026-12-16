@@ -43,7 +43,49 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
-### Google account transport — Antigravity migration (2026-12-16)
+### PR44 revision — reuse the existing Antigravity login (2026-12-16)
+
+This revision supersedes the separate private Google sign-in described in the
+initial migration record below. The wizard now reuses the active native account;
+there is no Google browser-login command or permanent Synqo Google credential
+profile. The trusted parent reads only service `gemini`, account `antigravity` or
+`antigravity-unified` selected by the native session marker and explicit
+`AGY_UNIFIED_LOGIN`. A missing active credential never substitutes an inactive
+account. An explicit `GEMINI_AUTH_HOME` remains a file-only profile override.
+
+The parent decodes the native keychain envelope and projects only the active
+credential plus its session marker and optional credential scope into the owned
+mode700 temporary home, with files mode600. No source credential, keychain entry,
+user settings/hooks or saved history is rewritten. No credential is placed in
+argv, forwarded through launcher environment settings, logged or persisted in
+Synqo storage. Worker filesystem/helper/keychain isolation and authenticated
+inference egress remain in force. Auth-only preflight uses the same projection and
+sandbox with network wholly denied and only native `login --status`; teardown
+awaits owned process close and deletes temporary credentials on all outcomes.
+
+**Real-account acceptance is pending.** Metadata-only inspection confirmed the
+active unified keychain item exists; no credential value was read. Automatic
+approval review rejected the proposed real-account probe because transferring an
+OAuth credential from its keychain into a temporary file requires explicit user
+authorization. The rejected probe did not execute and was not retried indirectly.
+Native version/help checks and synthetic credential/isolation tests do not prove
+real authentication. Keep PR44 draft until the exact auth-only probe is approved
+and passes. No real model, browser login or discussion has been started.
+
+Before edits, PKG caller floors on856a56b were: cachedLogin1, runGemini3,
+connectGemini4, authenticateGoogle1, checkGeminiAuthentication7, connectAccounts8,
+runDemoCommand11 and geminiSandbox2. Each had one linked design document; no
+blast-radius answer was truncated. TypeScript untraced calls are not tracked.
+Regression gaps again identify start-real and gemini-auth-check module dispatch;
+startup-function tests and the actual auth-check executable's refusal path remain
+covered, while real server dispatch is outside auth-only authorization. Synthetic
+native processes additionally exercise the production status sandbox, keychain
+argument allowlist, inactive-account refusal, bounded output and cancellation.
+The preceding migration's native status result was outside this sandbox and is
+not counted as acceptance of credential reuse. Roadmap gates remain unchanged.
+
+
+### Initial Google transport migration — superseded by PR44 reuse revision (2026-12-16)
 
 Google's provider transport now uses checksum-pinned native Antigravity CLI1.5.32,
 replacing Gemini CLI0.65.0 and its ACP authentication exchange. Existing `gemini`
