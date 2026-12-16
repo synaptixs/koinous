@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {createInterface} from 'node:readline/promises';
 import {checkSubscriptions,runAuth,subscriptionReady,type AuthRunner} from './subscription-setup.ts';
 import {personalGrokSetup} from './grok-setup.ts';
-import {geminiInstallation,geminiPersonalPaths,GEMINI_CLI_PIN,GEMINI_SETTINGS} from './gemini.ts';
+import {geminiInstallation,geminiPersonalPaths,cachedLogin,GEMINI_CLI_PIN,GEMINI_SETTINGS} from './gemini.ts';
 import {subscriptionEnvironment} from './provider-config.ts';
 import {buildProtocol} from './grok-build.ts';
 export type AccountProvider='codex'|'claude'|'grok'|'gemini';
@@ -32,22 +32,36 @@ export async function connectGemini(signal:AbortSignal,options:{install?:(cliHom
   cli=geminiInstallation(paths.cli).cli;
  }
  privateDirectory(paths.home);privateDirectory(join(paths.home,'.gemini'));
- if(options.authenticate)await options.authenticate(cli,paths.home,signal);else{
-  const workspace=mkdtempSync(join(tmpdir(),'synqo-google-login-'));
-  try{
-   const settings=join(workspace,'settings.json');writeFileSync(settings,JSON.stringify(GEMINI_SETTINGS),{mode:0o600});
-   const child=spawn(process.execPath,[cli,'--acp','--extensions','none'],{cwd:workspace,shell:false,env:{HOME:paths.home,PATH:process.env.PATH,TMPDIR:process.env.TMPDIR,LANG:'en_US.UTF-8',GEMINI_CLI_NO_RELAUNCH:'1',GEMINI_CLI_SYSTEM_SETTINGS_PATH:settings,KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'},stdio:['pipe','pipe','pipe']});
-   const closed=new Promise<void>(resolve=>child.once('close',()=>resolve()));
-   const bounded=AbortSignal.any([signal,AbortSignal.timeout(300000)]);
-   // Public ACP authentication only: no session/new or session/prompt.
-   try{await buildProtocol(child,workspace,bounded,undefined,false,'oauth-personal');}
-   catch{throw Error('Google browser login did not complete. No model prompt was sent.');}
-   finally{child.kill('SIGKILL');await closed;}
-  }finally{rmSync(workspace,{recursive:true,force:true});}
- }
+ if(options.authenticate)await options.authenticate(cli,paths.home,signal);else await authenticateGoogle(cli,paths.home,signal,true);
  let fd:number|undefined;try{fd=openSync(join(paths.home,'.gemini/oauth_creds.json'),constants.O_RDONLY|constants.O_NOFOLLOW);const stat=fstatSync(fd);if(!stat.isFile()||stat.size===0||stat.size>65536)throw Error();}
  catch{throw Error('Google login did not save the credential required by the Gemini runtime. No discussion was started.');}finally{if(fd!==undefined)closeSync(fd);}
  signal.throwIfAborted();process.env.GEMINI_CLI_PATH=cli;process.env.GEMINI_AUTH_HOME=paths.home;
+}
+async function authenticateGoogle(cli:string,home:string,signal:AbortSignal,allowBrowser:boolean){
+ signal.throwIfAborted();
+  const workspace=mkdtempSync(join(tmpdir(),'synqo-google-login-'));
+  try{
+   const settings=join(workspace,'settings.json');writeFileSync(settings,JSON.stringify(GEMINI_SETTINGS),{mode:0o600});
+   const child=spawn(process.execPath,[cli,'--acp','--extensions','none'],{cwd:workspace,shell:false,env:{HOME:home,PATH:process.env.PATH,TMPDIR:process.env.TMPDIR,LANG:'en_US.UTF-8',GEMINI_CLI_NO_RELAUNCH:'1',GEMINI_CLI_SYSTEM_SETTINGS_PATH:settings,...(!allowBrowser?{NO_BROWSER:'true',CI:'true'}:{}),KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'},stdio:['pipe','pipe','pipe']});
+   const closed=new Promise<void>(resolve=>child.once('close',()=>resolve()));
+   const bounded=AbortSignal.any([signal,AbortSignal.timeout(allowBrowser?300000:30000)]);
+   // Public ACP authentication only: no session/new or session/prompt.
+   try{await buildProtocol(child,workspace,bounded,undefined,false,'oauth-personal');}
+   catch{throw Error(allowBrowser?'Google browser login did not complete. No model prompt was sent.':'Google cached authentication was not verified. Reconnect through npm run demo:live -- --connect, then retry. No model prompt was sent.');}
+   finally{child.kill('SIGKILL');await closed;}
+  }finally{rmSync(workspace,{recursive:true,force:true});}
+}
+export async function checkGeminiAuthentication(signal:AbortSignal){
+ signal.throwIfAborted();const installed=geminiInstallation();
+ const root=mkdtempSync(join(tmpdir(),'synqo-google-check-')),home=join(root,'home');
+ try{
+  mkdirSync(join(home,'.gemini'),{recursive:true,mode:0o700});
+  // Same source and credential allowlist as inference, without copying user settings.
+  // Refreshes, if needed, are confined to this disposable profile.
+  cachedLogin(join(home,'.gemini'));
+  await authenticateGoogle(installed.cli,home,signal,false);signal.throwIfAborted();
+  return {provider:'gemini',version:GEMINI_CLI_PIN,authentication:'passed',browserLoginStarted:false,inferencePerformed:false,entitlement:'not-verified'};
+ }finally{rmSync(root,{recursive:true,force:true});}
 }
 // Fixed commands only, no shell or model text. Wait for owned children on cancellation.
 async function setupChild(file:string,args:string[],env:NodeJS.ProcessEnv,signal:AbortSignal){

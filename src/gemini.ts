@@ -31,7 +31,7 @@ export function geminiReply(output:unknown,requestedModel:string):Reply{
  const usage={inputTokens:tokenCount(tokens?.prompt),outputTokens,cacheReadTokens:tokenCount(tokens?.cached),reasoningTokens:tokenCount(tokens?.thoughts),usd:null};
  return {text:d.response,model:requestedModel,requestedModel,sessionId:typeof d.session_id==='string'?d.session_id:undefined,usage};
 }
-function cachedLogin(target:string,source=process.env.GEMINI_AUTH_HOME||(existsSync(join(geminiPersonalPaths().home,'.gemini/oauth_creds.json'))?geminiPersonalPaths().home:process.env.HOME||homedir())){
+export function cachedLogin(target:string,source=process.env.GEMINI_AUTH_HOME||(existsSync(join(geminiPersonalPaths().home,'.gemini/oauth_creds.json'))?geminiPersonalPaths().home:process.env.HOME||homedir())){
  // Copy only the already authorized Google login into an invocation-private home.
  // No global/project settings, extensions, hooks, MCP credentials or context files.
  for(const file of ['oauth_creds.json','google_accounts.json']){
