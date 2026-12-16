@@ -1,13 +1,12 @@
 import {spawn} from 'node:child_process';
-import {mkdirSync,mkdtempSync,writeFileSync,rmSync,lstatSync,openSync,closeSync,fstatSync,constants} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {mkdirSync,mkdtempSync,rmSync,lstatSync,existsSync} from 'node:fs';
+import {tmpdir,homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline/promises';
 import {checkSubscriptions,runAuth,subscriptionReady,type AuthRunner} from './subscription-setup.ts';
 import {personalGrokSetup} from './grok-setup.ts';
-import {geminiInstallation,geminiPersonalPaths,cachedLogin,GEMINI_CLI_PIN,GEMINI_SETTINGS} from './gemini.ts';
-import {subscriptionEnvironment} from './provider-config.ts';
-import {buildProtocol} from './grok-build.ts';
+import {geminiInstallation,geminiPersonalPaths,GEMINI_CLI_PIN,ANTIGRAVITY_TOKEN} from './gemini.ts';
+import {installAntigravity} from './antigravity-install.ts';
 export type AccountProvider='codex'|'claude'|'grok'|'gemini';
 export type SetupQuestion=(question:string)=>Promise<string>;
 const accountChoices=[{id:'codex',label:'OpenAI (ChatGPT)'},{id:'claude',label:'Claude'},{id:'grok',label:'Grok'},{id:'gemini',label:'Google Gemini'}] as const;
@@ -18,60 +17,46 @@ export function accountSelection(value:string):AccountProvider[]{
  if(selected.length===1&&selected[0]==='grok')throw Error('Grok supplies one participant. Choose another provider too; an idea needs at least two participants.');
  return selected as AccountProvider[];
 }
-export async function connectGemini(signal:AbortSignal,options:{install?:(cliHome:string,signal:AbortSignal)=>Promise<void>;authenticate?:(cli:string,home:string,signal:AbortSignal)=>Promise<void>}={}){
- signal.throwIfAborted();const paths=geminiPersonalPaths();
- const privateDirectory=(path:string)=>{mkdirSync(path,{recursive:true,mode:0o700});const stat=lstatSync(path);if(!stat.isDirectory()||stat.isSymbolicLink()||(stat.mode&0o077)!==0)throw Error('Gemini account setup requires a private Synqo profile directory.');};
- privateDirectory(paths.base);
+export async function connectGemini(signal:AbortSignal,options:{install?:typeof installAntigravity;authenticate?:typeof authenticateGoogle;installation?:typeof geminiInstallation;consent?:SetupQuestion}={}){
+ signal.throwIfAborted();const paths=geminiPersonalPaths(),installation=options.installation??geminiInstallation;
+ mkdirSync(paths.base,{recursive:true,mode:0o700});const base=lstatSync(paths.base);if(!base.isDirectory()||base.isSymbolicLink()||(base.mode&0o077)!==0)throw Error('Google setup requires a private Synqo cache directory.');
  let cli:string;
- try{cli=geminiInstallation().cli;}catch{
-  if(process.env.GEMINI_CLI_PATH)throw Error('Configured Gemini CLI does not match the required pin. Clear the override to use automatic setup.');
-  if(options.install)await options.install(paths.base,signal);else{
-   const npm=process.env.SYNQO_SETUP_NPM_CLI;if(!npm)throw Error('Start account setup with npm run demo:live.');
-   await setupChild(process.execPath,[npm,'install','--prefix',join(paths.base,'cli'),'--ignore-scripts','--no-audit','--no-fund','--save-exact','@google/gemini-cli@'+GEMINI_CLI_PIN],subscriptionEnvironment(),signal);
-  }
-  cli=geminiInstallation(paths.cli).cli;
+ try{cli=installation().cli;}catch{
+  if(process.env.GEMINI_CLI_PATH)throw Error('Configured Google CLI is not the pinned Antigravity binary. Clear GEMINI_CLI_PATH for automatic setup.');
+  await (options.install??installAntigravity)(paths.base,signal);cli=installation(paths.cli).cli;
  }
- privateDirectory(paths.home);privateDirectory(join(paths.home,'.gemini'));
- if(options.authenticate)await options.authenticate(cli,paths.home,signal);else await authenticateGoogle(cli,paths.home,signal,true);
- let fd:number|undefined;try{fd=openSync(join(paths.home,'.gemini/oauth_creds.json'),constants.O_RDONLY|constants.O_NOFOLLOW);const stat=fstatSync(fd);if(!stat.isFile()||stat.size===0||stat.size>65536)throw Error();}
- catch{throw Error('Google login did not save the credential required by the Gemini runtime. No discussion was started.');}finally{if(fd!==undefined)closeSync(fd);}
+ // New Synqo-owned profile only. Never migrate the real home/keychain to files.
+ mkdirSync(paths.home,{recursive:true,mode:0o700});const stat=lstatSync(paths.home);
+ if(!stat.isDirectory()||stat.isSymbolicLink()||(stat.mode&0o077)!==0||existsSync(join(paths.home,'.gemini/antigravity-unified-session'))&&!existsSync(join(paths.home,ANTIGRAVITY_TOKEN)))throw Error('Google setup requires a private Synqo profile, without an existing keychain session.');
+ if(!existsSync(join(paths.home,ANTIGRAVITY_TOKEN))){
+  if(!options.consent||(await options.consent('Google: create a separate Antigravity sign-in with a private credential file under '+paths.home+'? Existing keychain accounts stay unchanged. [y/N]: ')).trim().toLowerCase()!=='y')throw Error('Google connection cancelled. No credentials were migrated and no discussion started.');
+  await (options.authenticate??authenticateGoogle)(cli,paths.home,signal,true);
+ }
+ await (options.authenticate??authenticateGoogle)(cli,paths.home,signal,false);
+ const token=lstatSync(join(paths.home,ANTIGRAVITY_TOKEN));if(!token.isFile()||token.isSymbolicLink()||token.size===0||token.size>65536||(token.mode&0o077)!==0)throw Error('Antigravity did not save a private Synqo credential. No discussion started.');
  signal.throwIfAborted();process.env.GEMINI_CLI_PATH=cli;process.env.GEMINI_AUTH_HOME=paths.home;
 }
-async function authenticateGoogle(cli:string,home:string,signal:AbortSignal,allowBrowser:boolean){
- signal.throwIfAborted();
-  const workspace=mkdtempSync(join(tmpdir(),'synqo-google-login-'));
-  try{
-   const settings=join(workspace,'settings.json');writeFileSync(settings,JSON.stringify(GEMINI_SETTINGS),{mode:0o600});
-   const child=spawn(process.execPath,[cli,'--acp','--extensions','none'],{cwd:workspace,shell:false,env:{HOME:home,PATH:process.env.PATH,TMPDIR:process.env.TMPDIR,LANG:'en_US.UTF-8',GEMINI_CLI_NO_RELAUNCH:'1',GEMINI_CLI_SYSTEM_SETTINGS_PATH:settings,...(!allowBrowser?{NO_BROWSER:'true',CI:'true'}:{}),KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'},stdio:['pipe','pipe','pipe']});
-   const closed=new Promise<void>(resolve=>child.once('close',()=>resolve()));
-   const bounded=AbortSignal.any([signal,AbortSignal.timeout(allowBrowser?300000:30000)]);
-   // Public ACP authentication only: no session/new or session/prompt.
-   try{await buildProtocol(child,workspace,bounded,undefined,false,'oauth-personal');}
-   catch{throw Error(allowBrowser?'Google browser login did not complete. No model prompt was sent.':'Google cached authentication was not verified. Reconnect through npm run demo:live -- --connect, then retry. No model prompt was sent.');}
-   finally{child.kill('SIGKILL');await closed;}
-  }finally{rmSync(workspace,{recursive:true,force:true});}
-}
-export async function checkGeminiAuthentication(signal:AbortSignal){
- signal.throwIfAborted();const installed=geminiInstallation();
- const root=mkdtempSync(join(tmpdir(),'synqo-google-check-')),home=join(root,'home');
+export async function authenticateGoogle(cli:string,home:string,signal:AbortSignal,allowBrowser:boolean,fileProfile=true){
+ signal.throwIfAborted();if(fileProfile&&existsSync(join(home,'.gemini/antigravity-unified-session'))&&!existsSync(join(home,ANTIGRAVITY_TOKEN)))throw Error('Synqo will not migrate an existing keychain profile to credential files.');const workspace=mkdtempSync(join(tmpdir(),'synqo-google-login-'));
  try{
-  mkdirSync(join(home,'.gemini'),{recursive:true,mode:0o700});
-  // Same source and credential allowlist as inference, without copying user settings.
-  // Refreshes, if needed, are confined to this disposable profile.
-  cachedLogin(join(home,'.gemini'));
-  await authenticateGoogle(installed.cli,home,signal,false);signal.throwIfAborted();
-  return {provider:'gemini',version:GEMINI_CLI_PIN,authentication:'passed',browserLoginStarted:false,inferencePerformed:false,entitlement:'not-verified'};
- }finally{rmSync(root,{recursive:true,force:true});}
+  await new Promise<void>((resolve,reject)=>{
+   const child=spawn(cli,['login',...(!allowBrowser?['--status']:[])],{cwd:workspace,shell:false,detached:true,env:{HOME:home,PATH:'/usr/bin:/bin',LANG:'en_US.UTF-8',TMPDIR:workspace,AGY_CLI_DISABLE_AUTO_UPDATE:'1',...(fileProfile?{AGY_CLI_FORCE_FILE_TOKEN_STORAGE:'1'}:{}),...(!allowBrowser?{NO_BROWSER:'true',CI:'true'}:{}),KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'},stdio:allowBrowser?'inherit':['ignore','pipe','pipe']});
+   let failed=false,bytes=0,force:ReturnType<typeof setTimeout>|undefined;
+   const kill=(kind:NodeJS.Signals)=>{try{if(child.pid)process.kill(-child.pid,kind);}catch{/* closed */}};
+   const stop=()=>{failed=true;kill('SIGTERM');force??=setTimeout(()=>kill('SIGKILL'),500);};
+   const timer=setTimeout(stop,allowBrowser?300000:30000);signal.addEventListener('abort',stop,{once:true});if(signal.aborted)stop();child.once('error',stop);
+   const collect=(chunk:Buffer)=>{bytes+=chunk.length;if(bytes>65536)stop();};child.stdout?.on('data',collect);child.stderr?.on('data',collect);
+   child.once('close',code=>{clearTimeout(timer);clearTimeout(force);signal.removeEventListener('abort',stop);kill('SIGKILL');if(failed||code!==0)reject(Error('Antigravity Google authentication was not verified. Connect through npm run demo:live -- --connect. No model prompt was sent.'));else resolve();});
+  });
+ }finally{rmSync(workspace,{recursive:true,force:true});}
 }
-// Fixed commands only, no shell or model text. Wait for owned children on cancellation.
-async function setupChild(file:string,args:string[],env:NodeJS.ProcessEnv,signal:AbortSignal){
- signal.throwIfAborted();await new Promise<void>((resolve,reject)=>{
-  const child=spawn(file,args,{shell:false,env:{...env,KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'},stdio:'inherit'});
-  let failed=false,force:ReturnType<typeof setTimeout>|undefined;
-  const stop=()=>{failed=true;child.kill('SIGTERM');force??=setTimeout(()=>child.kill('SIGKILL'),1000);};
-  const timer=setTimeout(stop,600000);signal.addEventListener('abort',stop,{once:true});if(signal.aborted)stop();child.once('error',stop);
-  child.once('close',code=>{clearTimeout(timer);clearTimeout(force);signal.removeEventListener('abort',stop);if(failed||code!==0)reject(Error('Account tool installation failed or was cancelled.'));else resolve();});
- });
+export async function checkGeminiAuthentication(signal:AbortSignal,installation=geminiInstallation){
+ signal.throwIfAborted();const installed=installation(),privateHome=process.env.GEMINI_AUTH_HOME||geminiPersonalPaths().home;
+ const fileProfile=existsSync(join(privateHome,ANTIGRAVITY_TOKEN));
+ if(process.env.GEMINI_AUTH_HOME&&!fileProfile)throw Error('The configured Synqo Antigravity profile has no credential file. Reconnect Google.');
+ const home=fileProfile?privateHome:process.env.HOME||homedir();
+ await authenticateGoogle(installed.cli,home,signal,false,fileProfile);signal.throwIfAborted();
+ return {provider:'gemini',transport:'antigravity',version:GEMINI_CLI_PIN,authentication:'passed',profile:fileProfile?'synqo-private':'existing-native',discussionConnection:fileProfile?'connected':'connect-through-wizard',browserLoginStarted:false,inferencePerformed:false,entitlement:'not-verified'};
 }
 export async function connectAccounts(signal:AbortSignal,options:{ask?:SetupQuestion;auth?:AuthRunner;grok?:(signal:AbortSignal)=>Promise<unknown>;gemini?:(signal:AbortSignal)=>Promise<unknown>;log?:(message:string)=>void}={}):Promise<AccountProvider[]>{
  signal.throwIfAborted();process.env.KOINOUS_ENABLE_INFERENCE='0';process.env.GROK_BUILD_ENABLE_INFERENCE='0';
@@ -110,7 +95,7 @@ export async function connectAccounts(signal:AbortSignal,options:{ask?:SetupQues
     if(options.grok)await options.grok(signal);else await personalGrokSetup('connect',signal,{log});
    }else{
     log('Opening Google account authentication for Gemini. No idea or model prompt is sent.');
-    await (options.gemini??connectGemini)(signal);
+    if(options.gemini)await options.gemini(signal);else await connectGemini(signal,{consent:ask});
    }
   }
   signal.throwIfAborted();return selected;
