@@ -78,16 +78,13 @@ test('Gemini-only guided startup needs no OpenAI or Claude account and opens no 
  let payload='';await app.handler({method:'GET',url:'/api/health',headers:{}} as IncomingMessage,{writeHead(){},end(body:string){payload=body;}} as unknown as ServerResponse);
  assert.equal(nativeChecks,0);assert.deepEqual(JSON.parse(payload).agents,['gemini','gemini-2']);assert.equal(app.engine.sessions.size,0);assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'0');
 });
-test('Google connection requires explicit consent for a new private login, leaves the existing keychain alone',async t=>{
- environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-agy-connect-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;
+test('Google connector reuses the existing account with one isolated check and no sign-in prompt or saved profile',async t=>{
+ environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-agy-reuse-connect-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;delete process.env.GEMINI_AUTH_HOME;
  const cli=join(root,'fake-agy'),installation=()=>({cli,root});let calls=0;
- await assert.rejects(connectGemini(new AbortController().signal,{installation,consent:async()=> 'n',authenticate:async()=>{calls++;}}),/cancelled/);assert.equal(calls,0);
- const actions:boolean[]=[];await connectGemini(new AbortController().signal,{installation,consent:async()=> 'y',authenticate:async(file,home,_signal,browser)=>{assert.equal(file,cli);assert.equal(home,join(root,'.local/share/synqo/gemini/antigravity-login'));actions.push(browser);mkdirSync(join(home,'.gemini/antigravity-cli'),{recursive:true,mode:0o700});writeFileSync(join(home,'.gemini/antigravity-cli/antigravity-oauth-token'),'SYNTHETIC',{mode:0o600});}});
- assert.deepEqual(actions,[true,false]);assert.equal(process.env.GEMINI_AUTH_HOME,join(root,'.local/share/synqo/gemini/antigravity-login'));assert.equal(process.env.GEMINI_CLI_PATH,cli);
+ await connectGemini(new AbortController().signal,{installation,check:async(signal,installed)=>{signal.throwIfAborted();assert.equal(installed().cli,cli);calls++;}});
+ assert.equal(calls,1);assert.equal(process.env.GEMINI_CLI_PATH,cli);assert.equal(process.env.GEMINI_AUTH_HOME,undefined);assert.equal(existsSync(join(root,'.local/share/synqo/gemini/antigravity-login')),false);
 });
-test('production Google connector runs native login then status only, strips keys and removes temporary workspaces',async t=>{
- environment(t);const root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-google-protocol-')));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;process.env.GOOGLE_API_KEY='NEVER_FORWARD';
- const cli=join(root,'agy.cjs'),observer=join(root,'observed.ndjson');writeFileSync(cli,`#!${process.execPath}\nconst fs=require('node:fs');fs.mkdirSync(process.env.HOME+'/.gemini/antigravity-cli',{recursive:true,mode:448});fs.writeFileSync(process.env.HOME+'/.gemini/antigravity-cli/antigravity-oauth-token','SYNTHETIC',{mode:384});fs.appendFileSync(${JSON.stringify(observer)},JSON.stringify({args:process.argv.slice(2),cwd:process.cwd(),key:process.env.GOOGLE_API_KEY,live:process.env.KOINOUS_ENABLE_INFERENCE})+'\\n');`,{mode:0o700});
- await connectGemini(new AbortController().signal,{installation:()=>({cli,root}),consent:async()=> 'y'});const data=readFileSync(observer,'utf8').trim().split('\n').map(s=>JSON.parse(s));
- assert.deepEqual(data.map(d=>d.args),[['login'],['login','--status']]);for(const d of data){assert.equal(d.key,undefined);assert.equal(d.live,'0');assert.equal(existsSync(d.cwd),false);}
+test('failed Google reuse stops connection without new login, account substitution or credential persistence',async t=>{
+ environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-agy-reuse-fail-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;delete process.env.GEMINI_CLI_PATH;
+ let calls=0;await assert.rejects(connectGemini(new AbortController().signal,{installation:()=>({cli:join(root,'fake'),root}),check:async()=>{calls++;throw Error('existing auth unavailable');}}),/unavailable/);assert.equal(calls,1);assert.equal(process.env.GEMINI_CLI_PATH,undefined);assert.equal(existsSync(join(root,'.local/share/synqo/gemini')),false);
 });

@@ -428,13 +428,29 @@ installer script or modifies your ambient CLI. `GEMINI_CLI_PATH` remains the
 absolute-path override, but must name the pinned Antigravity binary, not Gemini CLI.
 The `gemini` / `gemini-2` participant IDs and saved-session formats are unchanged.
 
-The old Gemini OAuth profile is not an Antigravity login. To preserve isolation,
-the wizard asks before creating a **separate Synqo Google sign-in**, whose credential
-file stays under `~/.local/share/synqo/gemini/antigravity-login/` with private modes.
-This requires browser sign-in once. Declining stops Google setup without starting
-a discussion. Existing keychain accounts and the old Gemini profile are untouched;
-Synqo never exports keychain tokens. Reconnect with `npm run demo:live -- --connect`.
-Google connection uses only `agy login` followed by `agy login --status`.
+Google setup **reuses your existing Antigravity login**. Synqo does not request
+another Google sign-in or create a permanent Google credential profile. If the
+native account is unavailable, setup stops; it does not sign you into another
+account automatically. The old Gemini CLI OAuth profile is not an Antigravity login.
+
+On macOS, the trusted Synqo parent reads exactly the active native keychain item:
+service `gemini`, account `antigravity` (legacy) or `antigravity-unified` (unified).
+The pinned CLI's `.gemini/antigravity-unified-session` marker selects unified mode;
+`AGY_UNIFIED_LOGIN=false` explicitly selects legacy. This setting is forwarded only
+to Google setup and the app server. A missing active entry can use only the canonical
+`antigravity-oauth-token` file, whose `unified` metadata must match the selected
+account family; an inactive account is never substituted. The pinned1.5.32 CLI
+uses that same filename for both modes and ignores a suffixed `-unified` file. Locked/inaccessible
+keychains and corrupt credentials stop setup. OS keychain access permission may
+still be required; that is separate from signing in to Google again.
+
+The selected credential, native session marker and optional credential scope are
+copied to a disposable private home, with files mode600 and directories mode700.
+No user settings, hooks, extensions, MCP state or history are copied. The worker
+cannot read your source profile or keychain or execute helpers. Its copies are
+deleted after process teardown on success, failure or cancellation. The original
+keychain entry/token files are never updated or migrated. Each invocation reads
+the current active credential again rather than retaining a persistent token cache.
 
 Select an explicit Gemini model ID with **Enter a custom model ID**. The Gemini
 model list shows only `GEMINI_MODEL` if configured; it does not claim to enumerate
@@ -443,7 +459,7 @@ server. No model is picked automatically. Named reasoning controls are unavailab
 on the current Gemini transport. All providers remain selectable per card; a
 five-person roster can use different providers or supported second model slots.
 
-Each Google invocation copies only the Synqo Antigravity credential file into a
+Each Google invocation projects only the active native credential and session metadata into a
 private temporary home, excluding user/project settings, context, hooks, extensions
 and MCP servers. Tools are denied by session settings; the OS sandbox denies outside
 files, writes, keychain access and helper execution. Network traffic must traverse
@@ -503,10 +519,10 @@ or egress hosts. Unsupported platforms, failed checks and cache corruption stop
 explicitly without relaxing isolation or substituting another provider.
 
 Private per-user locations under `~/.local/share/synqo/` contain Grok's dedicated
-login, pinned tools and runtime, plus Gemini's private CLI/login when needed.
-OpenAI/Claude use their pinned account-login tools. Google uses Antigravity native login/status only; no inference session is created
-during setup. A new private file-backed login requires explicit wizard consent;
-no existing keychain credential is migrated.
+login, pinned tools and runtime, plus Google's pinned Antigravity CLI when needed.
+OpenAI/Claude use their pinned account-login tools. Google reuses its existing
+Antigravity account and runs native `login --status` inside the disposable sandbox.
+It creates no inference session, browser login or permanent credential copy.
 All login/install children strip API keys and inherited inference switches.
 Credentials are never stored in the checkout or shared between OS users. Existing
 registered KGs, local `.env` knowledge settings and saved sessions stay in place.
@@ -518,23 +534,37 @@ To verify Gemini separately after Google sign-in, run:
 npm run demo:live -- --gemini-check
 ```
 
-Success prints `"authentication": "passed"`, `"browserLoginStarted": false` and
-`"inferencePerformed": false`, then exits with code 0. Failure exits nonzero with
-`"authentication": "not-verified"`; reconnect Google through the wizard and retry.
-The check runs the checksum-pinned Antigravity binary with **`login --status` only**.
-It never installs tools, opens a browser, starts a server, creates an inference
-session or submits a prompt. Diagnostics and account identifiers are suppressed.
-The deadline is 30 seconds; cancellation waits for the owned process and removes
-its temporary working directory. `GEMINI_AUTH_HOME` names an explicit Synqo
-Antigravity profile, not the old Gemini OAuth directory. API keys are stripped.
+Success prints `"authentication": "passed"`, `"isolation": "passed"`,
+`"discussionConnection": "connected"`, `"browserLoginStarted": false` and
+`"inferencePerformed": false`, then exits0. `credentialSource` reports keychain or
+file and `credentialSession` reports legacy or unified, without exposing identity
+or token contents. Failure exits nonzero with `"authentication": "not-verified"`.
 
-If the Synqo private login exists, output reports `"profile": "synqo-private"` and
-`"discussionConnection": "connected"`. Otherwise, the check can recognize an
-existing native/keychain login without changing its storage: it reports
-`"profile": "existing-native"` and `"discussionConnection": "connect-through-wizard"`.
-That is an account-status check, not a claim that Synqo's isolated discussion
-profile is connected. Use the wizard for the separate connection. Authentication
-status never certifies model entitlement, quota, token refresh or response quality.
+The check uses the same credential projection and filesystem/helper sandbox as
+discussion execution. **Direct network remains denied**; its authenticated proxy
+allows only **oauth2.googleapis.com**, so the native CLI can refresh and verify
+OAuth credentials while Google model destinations remain blocked. Native TLS
+certificate verification uses the macOS trustd.agent service; it grants no general
+keychain access or helper execution. It runs the pinned native
+binary with **`login --status` only**, then removes the disposable credential and
+state after the owned process closes. It never installs tools, opens a browser,
+starts a server, creates an inference session or submits a prompt. Account identifiers
+and native diagnostics are suppressed. Keychain reads have a10-second bound; native
+status has a30-second bound and cancellation waits for process cleanup.
+
+Default source is the current user's active Antigravity login. `GEMINI_AUTH_HOME`
+remains an explicit file-only Antigravity profile override; it cannot silently
+fall back to the OS account. Clear an obsolete Gemini CLI profile override to use
+the native Antigravity account. API keys are stripped. Authentication status does
+not certify token refresh, model entitlement, quota or response quality.
+
+The authorized real check passed on Antigravity1.5.32 using the existing unified
+keychain login: authentication/isolation passed, discussionConnection connected,
+browserLoginStarted false and inferencePerformed false. No new Google sign-in or
+model call was made. No temporary profiles remained, and the original keychain
+metadata/native credential files stayed unchanged. This proves the scoped
+existing-login authentication path, including OAuth refresh; model entitlement and
+live discussion behavior remain unverified.
 
 Optional standalone Grok commands:
 
