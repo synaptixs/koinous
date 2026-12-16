@@ -161,6 +161,46 @@ class GuestTests(unittest.TestCase):
                     guest.run({'networkPolicy':'restricted', 'egressHosts':hosts})
                 create.assert_not_called()
 
+    def test_models_operation_uses_only_native_metadata_command_and_cleans_up(self):
+        original_run = guest.run
+        def models(envelope, launch):
+            def checked(args, **kwargs):
+                self.assertEqual(args[-1], 'models')
+                self.assertNotIn('agent', args)
+                self.assertNotIn('stdio', args)
+                self.assertNotIn('--model', args)
+                return launch(args, **kwargs)
+            return original_run({**envelope, 'operation': 'models'}, checked)
+        with patch.object(guest, 'run', side_effect=models), patch.object(guest, 'relay_models', side_effect=lambda child, duration: guest.relay(child, duration)):
+            self.exercise(restricted=True)
+            self.exercise(restricted=True, failure=TimeoutError())
+
+    def test_unknown_operation_fails_before_credentials_or_process(self):
+        with patch.object(guest.tempfile, 'mkdtemp') as create:
+            for operation in ['prompt', 'agent', 'models --single SECRET', None]:
+                with self.assertRaises(RuntimeError):
+                    guest.run({'operation': operation})
+            create.assert_not_called()
+
+    def test_model_relay_closes_stdin_reads_clean_eof_and_rejects_failures(self):
+        from types import SimpleNamespace
+        for chunks, code, failed in [([b'grok-model', b''], 0, False), ([b''], 1, True), ([b'x' * (1024 * 1024 + 1)], 0, True)]:
+            child = Mock()
+            child.wait.return_value = code
+            output = io.BytesIO()
+            selector = Mock()
+            selector.__enter__ = Mock(return_value=selector)
+            selector.__exit__ = Mock(return_value=False)
+            selector.select.return_value = [(SimpleNamespace(fd=123), None)]
+            with patch.object(guest.selectors, 'DefaultSelector', return_value=selector), patch.object(guest.os, 'read', side_effect=chunks), patch.object(guest.sys, 'stdout', SimpleNamespace(buffer=output)):
+                if failed:
+                    with self.assertRaises(RuntimeError): guest.relay_models(child, 10)
+                else:
+                    guest.relay_models(child, 10)
+                    self.assertEqual(output.getvalue(), b'grok-model')
+            child.stdin.close.assert_called_once()
+            child.stdin.write.assert_not_called()
+
     def test_success_cleanup(self): self.exercise()
     def test_spawn_failure_cleanup(self): self.exercise(launch_failure=True)
     def test_deadline_cleanup(self): self.exercise(TimeoutError())

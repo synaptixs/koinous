@@ -1,4 +1,4 @@
-"""Bounded ACP bridge for an explicitly provisioned, dedicated Linux VM.
+"""Bounded ACP/metadata bridge for an explicitly provisioned, dedicated Linux VM.
 Credentials arrive only on stdin. Never print exception values or child stderr.
 """
 import base64
@@ -41,6 +41,9 @@ def read_envelope():
 
 
 def run(envelope, launch=subprocess.Popen):
+    operation = envelope.get('operation', 'inference')
+    if operation not in ('models', 'inference'):
+        raise RuntimeError('unsupported guest operation')
     policy = envelope.get('networkPolicy', 'deny-all')
     if policy not in ('deny-all', 'restricted'):
         raise RuntimeError('unsupported guest network policy')
@@ -98,6 +101,8 @@ def run(envelope, launch=subprocess.Popen):
                 '--sandbox', 'read-only', '--max-turns', '1', '--no-plan', '--no-subagents',
                 '--disable-web-search', 'agent', '--no-leader', '--model', envelope['model'],
                 '--reasoning-effort', 'low', 'stdio']
+        if operation == 'models':
+            args = args[:args.index('--max-turns')] + ['models']
         if egress:
             # Only this invocation's socket is mounted. The namespace still has
             # no outbound IP route; bypassing the bridge cannot bypass the broker.
@@ -109,7 +114,10 @@ def run(envelope, launch=subprocess.Popen):
                     '/usr/bin/python3', '-B', '/tmp/egress.py', '--bridge', '/tmp/egress.sock', '--'] + args[command_at:]
         child = launch(args, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                        stderr=subprocess.DEVNULL, start_new_session=True)
-        relay(child, duration, broker)
+        if operation == 'models':
+            relay_models(child, duration)
+        else:
+            relay(child, duration, broker)
     finally:
         if broker is not None:
             broker.revoke()
@@ -126,6 +134,29 @@ def run(envelope, launch=subprocess.Popen):
                 broker.close()
                 emit_proxy(broker)
         shutil.rmtree(root)
+
+
+
+def relay_models(child, duration):
+    # No stdin/ACP channel is exposed in metadata mode. Read to clean EOF only.
+    child.stdin.close()
+    deadline = time.monotonic() + duration
+    total = 0
+    with selectors.DefaultSelector() as selector:
+        selector.register(child.stdout, selectors.EVENT_READ)
+        while time.monotonic() < deadline:
+            for key, _ in selector.select(min(.25, max(0, deadline - time.monotonic()))):
+                chunk = os.read(key.fd, 65536)
+                if not chunk:
+                    if child.wait(timeout=5) != 0:
+                        raise RuntimeError('models command failed')
+                    return
+                total += len(chunk)
+                if total > 1024 * 1024:
+                    raise RuntimeError('model catalog limit')
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+    raise RuntimeError('model catalog deadline')
 
 
 def emit_proxy(broker):

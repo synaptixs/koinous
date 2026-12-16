@@ -452,12 +452,25 @@ deleted after process teardown on success, failure or cancellation. The original
 keychain entry/token files are never updated or migrated. Each invocation reads
 the current active credential again rather than retaining a persistent token cache.
 
-Select an explicit Gemini model ID with **Enter a custom model ID**. The Gemini
-model list shows only `GEMINI_MODEL` if configured; it does not claim to enumerate
-your account's models. The launcher forwards that environment setting only to the
-server. No model is picked automatically. Named reasoning controls are unavailable
-on the current Gemini transport. All providers remain selectable per card; a
-five-person roster can use different providers or supported second model slots.
+Choose **Full discussion**, select **Google Gemini** or **Grok Build** in a
+participant card, then click **Load models**. Google reads the existing Antigravity
+account with the pinned native `agy models` command. Grok runs pinned `grok models`
+in Synqo's disposable isolated runtime using the existing Grok login. The Grok VM
+can take a few minutes to prepare and is removed after discovery. No manual VM
+setup is needed for the default personal runtime. Explicit operator-managed
+`GROK_BUILD_RUNTIME=vm` is not silently converted to a managed runtime; its catalog
+is unavailable through this personal discovery path.
+
+Model IDs, labels and order come from the provider output. Antigravity may list
+Claude models as well as Gemini; all its reported explicit IDs remain selectable
+through the Antigravity transport. Catalog access does not prove execution
+entitlement or quota. No model is selected automatically, no account sign-in is
+started and no prompt or inference session is created. **Refresh models** fetches
+the current account catalog without replacing your choice. **Enter a custom model
+ID** remains available; `GEMINI_MODEL` is a picker default, not a discovered list.
+Named reasoning controls are unavailable on these transports. Grok and Google
+Gemini remain unavailable in **Draft + targeted review**; use **Full discussion**.
+Existing saved discussions reopen without provider discovery.
 
 Each Google invocation projects only the active native credential and session metadata into a
 private temporary home, excluding user/project settings, context, hooks, extensions

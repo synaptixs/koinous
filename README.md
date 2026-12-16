@@ -126,6 +126,10 @@ restart synqo to make it selectable.
   it without changing your choice. Use **Enter a custom model ID** for an explicit
   account-specific ID absent from the catalog. The UI never fills a blank model
   from an SDK/server default; historical saved discussions remain readable.
+- For Grok or Google Gemini, choose **Full discussion**, then **Load models**.
+  Grok reads your account in its disposable isolated runtime; Gemini reads your
+  existing Antigravity account. Antigravity's returned Claude entries also stay
+  available through that transport. Loading sends no prompt and selects no model.
 - Different requested model IDs can be aliases; distinct underlying models are not guaranteed.
 - Missing cost information stays **unknown**, rather than being treated as zero or an invoice.
 

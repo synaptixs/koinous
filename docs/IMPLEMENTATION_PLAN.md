@@ -43,6 +43,77 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
+### Account-backed Grok and Antigravity model discovery (2026-12-16)
+
+The former Grok/Gemini `/api/models` branch returned only a configured server
+model, leaving Gemini empty when `GEMINI_MODEL` was unset. **Load models** now
+runs each connected account's native metadata command: pinned Grok1.0.70 `models`
+in the existing disposable VM, or pinned Antigravity1.5.32 `models` with the active
+native-login projection. Page load and saved-session reopen do no discovery. The
+UI names the catalog source, preserves provider IDs/labels/order, leaves choices
+explicit and explains that these providers require Full discussion. Antigravity's
+Claude entries are preserved through its transport rather than filtered by name.
+
+Native command output is schema-checked, bounded to1MiB and up to200 displayed IDs,
+with totals/truncation and omitted aliases reported; unexpected/empty output fails
+without a fabricated default. Errors/account identity/raw native diagnostics are
+suppressed. Local same-origin/loopback checks plus a fixed custom header guard the
+account endpoints; they accept no credential, prompt, path or CLI configuration.
+Mock remains synthetic and protected tenant routes remain denied. Single-flight
+per-provider checks cancel on disconnect/shutdown and await owned cleanup. Both UI
+and API block discussion dispatch while metadata is pending. Existing operator
+runtime=vm is refused by personal discovery rather than silently substituted.
+
+Grok adds only a fixed guest `models` operation. It closes native stdin, accepts no
+ACP/session frames and checks clean EOF/exit before existing credential/VM cleanup.
+Unknown operations fail before staging. Inference's existing default guest envelope
+and sandbox are unchanged. Antigravity model listing required resolving localhost
+and binding its in-process loopback listener. The separate metadata-only sandbox
+reads the system hosts file/path metadata, uses Go's file resolver and permits only
+loopback bind/inbound; helpers/fork/outside files/keychain access and unrelated
+loopback outbound remain denied. Outbound remains through an authenticated broker
+with four exact Google hosts (Cloud Code, OAuth, www account eligibility/userinfo).
+Avatar/telemetry destinations remain denied. Existing auth-only and inference
+sandbox policies are unchanged; no permanent credential cache or new sign-in.
+
+Real acceptance passed in the browser on an isolated3032 preview with inference
+flags0: Grok4/4 and Antigravity20/20 models loaded, and both selectors accepted
+explicit returned IDs. Antigravity's20 included14 Gemini and6 Claude variants.
+No idea, model prompt, inference session or discussion was submitted. The initial
+Antigravity metadata attempts failed closed on localhost resolution/bind and then
+on the missing www account-info host; those failures were retained and resolved
+with the bounded metadata policy above, without a fallback or model request. Grok
+owned VM audits ended removed with guestCredentialsAbsent=true, staging removed
+and no lifecycle lock. All temporary Antigravity profiles were removed.
+
+Final `npm run check` passed: TypeScript,851 Node tests (0 skips), Python guest22
+and egress15; knowledge21 (1 skipped) and consumer33 (19 skipped) with their existing
+environment-dependent coverage. The test HOME was isolated from the user's already
+configured runtime; pinned native/VM/Spine fixtures were supplied. Added coverage
+checks fixed commands/EOF, schema bounds, selected IDs/labels and no auto-selection,
+no adapters/sessions/artifacts, localhost request boundaries, cancellation/shutdown,
+VM cleanup, closed helper/outside-file access, loopback bind and denied unrelated
+loopback outbound. Existing saved-session/security/provider tests also passed.
+
+Preservation hashes and counts match for local.env, registry,1350 snapshot files,
+268 saved-session files and92 Spine knowledge files; Spine HEAD/status/diff are
+unchanged. No dependency changed. The3030 app was preserved during verification.
+
+PKG baseline deb0ab2: createApplication33 callers/2 docs; spawnIsolatedBuild4
+callers/1 doc; refresh33 callers/1 doc; showModelChoices2 callers/1 doc;
+addParticipant4 callers/1 doc; guest.run1 caller/0 docs and8 untraced sites among17
+same-named functions. The addParticipant impact and guest run were confirmed on a
+scratch checkout of that exact commit. TS/JS untraced calls are not tracked; all
+blast answers were untruncated and caller counts are a floor. regression_gaps
+identified server/demo/start-real/secure-server entries, UI restoration/navigation/
+saved/follow-up paths, Grok run/preflight and guest.main; existing and new HTTP/UI/
+VM/guest regressions exercised the affected surfaces. No Spine code changed.
+Initial CodeQL flagged two test hostname array-membership assertions as URL
+substring sanitization. They now assert exact host-set equality; the repeated full
+gate passed. Production exact-host validation did not change.
+Overall roadmap65%, P6 offline80%; enterprise and live empirical gates deferred.
+
+
 ### In-app Gemini authentication-only check (2026-12-16)
 
 The local real app now exposes **Check Gemini connection** in **Participants and

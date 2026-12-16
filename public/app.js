@@ -187,7 +187,7 @@ function refresh(preferredAuthor) {
   const chosen = selection();
   const invalidModel = Object.values(chosen.models).some(value => value.length > 128 || (value && !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(value)));
   const selected=rows.filter(row=>row.id);
-  const pendingEffort=selected.some(row=>modelQueries.has(row.provider)||reasoningQueries.has(row.provider+'\n'+row.model.value.trim()));
+  const pendingEffort=[...modelQueries.keys()].some(provider=>['grok','gemini'].includes(provider))||selected.some(row=>modelQueries.has(row.provider)||reasoningQueries.has(row.provider+'\n'+row.model.value.trim()));
   const duplicateModel=selected.some(row=>selected.some(other=>other!==row&&other.provider===row.provider&&(!(row.model.value.trim())||!(other.model.value.trim())||(row.model.value.trim())===(other.model.value.trim()))));
   const targeted=$('workflowMode').value==='targeted';
   const previousAuthor=typeof preferredAuthor==='string'?preferredAuthor:$('author').value;
@@ -459,7 +459,7 @@ function showModelChoices(provider,data) {
     row.availableModels=[...data.models];
     row.modelLabels=data.labels||{};
     populateModelPicker(row);
-    row.modelStatus.textContent=provider.startsWith('ollama-')?(data.source==='mock'?'Demo models. ':'')+data.models.length+' of '+data.total+' registered models'+(data.truncated?' (list truncated)':'')+'. '+(data.unsupported?data.unsupported+' unsupported entries omitted. ':'')+(row.requiresInstalledModel&&!data.models.length?'No local models installed; choose another provider or refresh after installing one. ':provider==='ollama-cloud'&&!data.models.length?'No cloud models registered on this daemon. Use the setup help below. ':'')+'No inference requested.':(data.source==='mock'?'Mock catalog. ':'Provider catalog. ')+data.models.length+(data.total===null?' entries shown; total unknown':' of '+data.total+' entries shown')+(data.truncated?' (list truncated)':'')+'. '+(data.omitted?data.omitted+' unsupported entries omitted. ':'')+'Account access is not verified. No inference requested.';
+    row.modelStatus.textContent=provider.startsWith('ollama-')?(data.source==='mock'?'Demo models. ':'')+data.models.length+' of '+data.total+' registered models'+(data.truncated?' (list truncated)':'')+'. '+(data.unsupported?data.unsupported+' unsupported entries omitted. ':'')+(row.requiresInstalledModel&&!data.models.length?'No local models installed; choose another provider or refresh after installing one. ':provider==='ollama-cloud'&&!data.models.length?'No cloud models registered on this daemon. Use the setup help below. ':'')+'No inference requested.':(data.source==='mock'?'Mock catalog. ':data.source==='antigravity-account-catalog'?'Antigravity account catalog. ':data.source==='grok-account-catalog'?'Grok account catalog. ':'Provider catalog. ')+data.models.length+(data.total===null?' entries shown; total unknown':' of '+data.total+' entries shown')+(data.truncated?' (list truncated)':'')+'. '+(data.omitted?data.omitted+' unsupported entries omitted. ':'')+'Account access is not verified. No inference requested.';
   }
 }
 function configureParticipant(row,capability,modelValue) {
@@ -520,9 +520,9 @@ function addParticipant(capability,modelValue) {
   refreshModels.onclick=async()=>{
     const provider=row.provider;
     if(busy||!row.id||modelQueries.has(provider))return;
-    const query={};modelQueries.set(provider,query);for(const other of rows.filter(r=>r.provider===provider))other.modelStatus.className='model-status';refresh();modelStatus.textContent='Reading provider model metadata…';
+    const query={};modelQueries.set(provider,query);for(const other of rows.filter(r=>r.provider===provider))other.modelStatus.className='model-status';refresh();modelStatus.textContent=provider==='grok'?'Loading account models in the isolated Grok runtime… This can take a few minutes. No prompt is sent.':provider==='gemini'?'Loading models from your existing Antigravity login… No prompt is sent.':'Reading provider model metadata…';
     try{
-      const response=await fetch('/api/models?provider='+encodeURIComponent(provider)),data=await response.json();
+      const response=await fetch('/api/models?provider='+encodeURIComponent(provider),{headers:{'X-Synqo-Model-Catalog':'1'}}),data=await response.json();
       if(!response.ok)throw Error(data.error||'Model list unavailable.');
       if(modelQueries.get(provider)===query)showModelChoices(provider,data);
     }catch(error){
