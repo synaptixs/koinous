@@ -9,7 +9,7 @@ import type {AuthRunner,LoginProvider} from '../src/subscription-setup.ts';
 import {createApplication} from '../src/server.ts';
 import {connectAccounts,type AccountProvider} from '../src/account-onboarding.ts';
 import {validateParticipants} from '../src/participants.ts';
-export async function preparePersonalDiscussion(args:string[],run?:AuthRunner,log:(message:string)=>void=console.log,options:{signal?:AbortSignal;connect?:(signal:AbortSignal)=>Promise<AccountProvider[]>}={}){
+export async function preparePersonalDiscussion(args:string[],run?:AuthRunner,log:(message:string)=>void=console.log,options:{installation?:typeof geminiInstallation;signal?:AbortSignal;connect?:(signal:AbortSignal)=>Promise<AccountProvider[]>}={}){
  const signal=options.signal??new AbortController().signal;
  process.env.KOINOUS_ENABLE_INFERENCE='0';process.env.GROK_BUILD_ENABLE_INFERENCE='0';
  if(args.includes('--connect')&&(args.length!==2||args[0]!=='--enable-inference'))throw Error('Use --enable-inference --connect by itself for guided account setup.');
@@ -19,7 +19,7 @@ export async function preparePersonalDiscussion(args:string[],run?:AuthRunner,lo
  const ollamaOnly=args.includes('--ollama-only');
  Object.assign(process.env,{MODE:'real',KOINOUS_PROVIDERS:ollamaOnly?'ollama-local,ollama-cloud':openaiOnly?'codex':'codex,claude',KOINOUS_DISABLED_PROVIDERS:ollamaOnly?'codex,claude,grok':openaiOnly?'claude,grok,ollama-local,ollama-cloud':'grok',KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'});
  if(args[0]!=='--enable-inference'||new Set(args).size!==args.length||args.slice(1).some(arg=>!['--openai-only','--ollama-only','--with-grok','--with-gemini','--connect'].includes(arg))||(openaiOnly&&(ollamaOnly||withGrok||withGemini))||(ollamaOnly&&(withGrok||withGemini)))throw Error('Real discussions are disabled without --enable-inference. Optional: --connect, --openai-only, --ollama-only, or --with-grok and/or --with-gemini.');
- if(withGemini){geminiInstallation();log(connected?'Google authentication completed during setup; model entitlement remains unverified. No prompt sent.':'Gemini CLI pin confirmed. Existing Google login and explicit model required; account access remains unverified. No prompt sent.');}
+ if(withGemini){(options.installation??geminiInstallation)();log(connected?'Google authentication completed during setup; model entitlement remains unverified. No prompt sent.':'Antigravity CLI pin confirmed. Existing Google login and explicit model required; account access remains unverified. No prompt sent.');}
  if(withGrok){Object.assign(process.env,personalGrokEnvironment());requireGrokSetup();log(connected?'Grok authentication completed during setup; its private runtime is ready. No model prompt sent.':'Grok runtime paths and private login profile are configured; authentication remains unverified until the explicit --grok-check. No VM or prompt started at startup.');}
  const candidates:LoginProvider[]=connected?connected.filter((p):p is LoginProvider=>p==='codex'||p==='claude'):openaiOnly?['codex']:['codex','claude'];
  const ready=ollamaOnly?{codex:false,claude:false}:await checkSubscriptions(run,candidates);

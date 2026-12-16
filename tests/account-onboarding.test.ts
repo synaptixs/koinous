@@ -73,29 +73,21 @@ test('Grok connection derives each OS user runtime and installs before login/che
 });
 test('Gemini-only guided startup needs no OpenAI or Claude account and opens no discussion',async t=>{
  environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-google-start-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
- const bundle=join(root,'bundle');mkdirSync(bundle);writeFileSync(join(bundle,'gemini.js'),'fixture');writeFileSync(join(root,'package.json'),'{"name":"@google/gemini-cli","version":"0.65.0"}');process.env.GEMINI_CLI_PATH=join(bundle,'gemini.js');
- let nativeChecks=0;const app=await preparePersonalDiscussion(['--enable-inference','--connect'],async()=>{nativeChecks++;throw Error('unselected');},()=>{},{connect:async()=>{assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');return ['gemini'];}});t.after(()=>app.shutdown());
+ const cli=join(root,'agy-fixture');writeFileSync(cli,'fixture');
+ let nativeChecks=0;const app=await preparePersonalDiscussion(['--enable-inference','--connect'],async()=>{nativeChecks++;throw Error('unselected');},()=>{},{connect:async()=>{assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');return ['gemini'];},installation:()=>({cli,root})});t.after(()=>app.shutdown());
  let payload='';await app.handler({method:'GET',url:'/api/health',headers:{}} as IncomingMessage,{writeHead(){},end(body:string){payload=body;}} as unknown as ServerResponse);
  assert.equal(nativeChecks,0);assert.deepEqual(JSON.parse(payload).agents,['gemini','gemini-2']);assert.equal(app.engine.sessions.size,0);assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'0');
 });
-test('Gemini account setup keeps the account in a per-user profile and selects no model session',async t=>{
- environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-google-connect-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;delete process.env.GEMINI_CLI_PATH;
- const base=join(root,'.local/share/synqo/gemini'),cli=join(base,'cli/node_modules/@google/gemini-cli/bundle/gemini.js');
- mkdirSync(base,{recursive:true,mode:0o700});
- mkdirSync(join(cli,'..'),{recursive:true});writeFileSync(cli,'fixture');writeFileSync(join(cli,'../../package.json'),'{"name":"@google/gemini-cli","version":"0.65.0"}');
- let auth=0;await connectGemini(new AbortController().signal,{authenticate:async(file,home)=>{assert.equal(file,realpathSync(cli));assert.equal(home,join(base,'login'));writeFileSync(join(home,'.gemini/oauth_creds.json'),'{}',{mode:0o600});auth++;}});
- assert.equal(auth,1);assert.equal(process.env.GEMINI_AUTH_HOME,join(base,'login'));assert.equal(process.env.GEMINI_CLI_PATH,realpathSync(cli));
+test('Google connection requires explicit consent for a new private login, leaves the existing keychain alone',async t=>{
+ environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-agy-connect-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;
+ const cli=join(root,'fake-agy'),installation=()=>({cli,root});let calls=0;
+ await assert.rejects(connectGemini(new AbortController().signal,{installation,consent:async()=> 'n',authenticate:async()=>{calls++;}}),/cancelled/);assert.equal(calls,0);
+ const actions:boolean[]=[];await connectGemini(new AbortController().signal,{installation,consent:async()=> 'y',authenticate:async(file,home,_signal,browser)=>{assert.equal(file,cli);assert.equal(home,join(root,'.local/share/synqo/gemini/antigravity-login'));actions.push(browser);mkdirSync(join(home,'.gemini/antigravity-cli'),{recursive:true,mode:0o700});writeFileSync(join(home,'.gemini/antigravity-cli/antigravity-oauth-token'),'SYNTHETIC',{mode:0o600});}});
+ assert.deepEqual(actions,[true,false]);assert.equal(process.env.GEMINI_AUTH_HOME,join(root,'.local/share/synqo/gemini/antigravity-login'));assert.equal(process.env.GEMINI_CLI_PATH,cli);
 });
-test('production Gemini connector uses only initialize and Google authenticate, strips keys, and waits for cleanup',async t=>{
+test('production Google connector runs native login then status only, strips keys and removes temporary workspaces',async t=>{
  environment(t);const root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-google-protocol-')));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;process.env.GOOGLE_API_KEY='NEVER_FORWARD';
- const base=join(root,'.local/share/synqo/gemini'),cli=join(base,'cli/node_modules/@google/gemini-cli/bundle/gemini.js');mkdirSync(base,{recursive:true,mode:0o700});mkdirSync(join(cli,'..'),{recursive:true});writeFileSync(join(cli,'../../package.json'),'{"name":"@google/gemini-cli","version":"0.65.0"}');process.env.GEMINI_CLI_PATH=cli;
- writeFileSync(cli,`const fs=require('node:fs'),path=require('node:path'),readline=require('node:readline');
- const methods=[];readline.createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);methods.push(m.method);
- let result={};if(m.method==='initialize')result={protocolVersion:1,authMethods:[{id:'oauth-personal'}]};
- else if(m.method==='authenticate'&&m.params.methodId==='oauth-personal'){
- fs.writeFileSync(path.join(process.env.HOME,'.gemini/oauth_creds.json'),'{}',{mode:384});
- fs.writeFileSync(path.join(process.env.HOME,'.gemini/probe.json'),JSON.stringify({methods,cwd:process.cwd(),key:process.env.GOOGLE_API_KEY,live:process.env.KOINOUS_ENABLE_INFERENCE}));
- }else process.exit(2);console.log(JSON.stringify({jsonrpc:'2.0',id:m.id,result}));});`);
- await connectGemini(new AbortController().signal);const data=JSON.parse(readFileSync(join(base,'login/.gemini/probe.json'),'utf8'));
- assert.deepEqual(data.methods,['initialize','authenticate']);assert.equal(data.key,undefined);assert.equal(data.live,'0');assert.equal(existsSync(data.cwd),false);
+ const cli=join(root,'agy.cjs'),observer=join(root,'observed.ndjson');writeFileSync(cli,`#!${process.execPath}\nconst fs=require('node:fs');fs.mkdirSync(process.env.HOME+'/.gemini/antigravity-cli',{recursive:true,mode:448});fs.writeFileSync(process.env.HOME+'/.gemini/antigravity-cli/antigravity-oauth-token','SYNTHETIC',{mode:384});fs.appendFileSync(${JSON.stringify(observer)},JSON.stringify({args:process.argv.slice(2),cwd:process.cwd(),key:process.env.GOOGLE_API_KEY,live:process.env.KOINOUS_ENABLE_INFERENCE})+'\\n');`,{mode:0o700});
+ await connectGemini(new AbortController().signal,{installation:()=>({cli,root}),consent:async()=> 'y'});const data=readFileSync(observer,'utf8').trim().split('\n').map(s=>JSON.parse(s));
+ assert.deepEqual(data.map(d=>d.args),[['login'],['login','--status']]);for(const d of data){assert.equal(d.key,undefined);assert.equal(d.live,'0');assert.equal(existsSync(d.cwd),false);}
 });

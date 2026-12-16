@@ -53,10 +53,15 @@ VM teardown stops setup without a weaker fallback. All eleven sandbox checks and
 synthetic-only cleanup were verified on the private automatic runtime; no real
 account or model acceptance follows from that infrastructure test.
 
-Gemini setup installs CLI0.65.0 privately if needed and uses public ACP
-initialize/authenticate with Google OAuth in its per-user profile. No session/new
-or session/prompt occurs during setup. Existing native provider setup commands and
-noninteractive start:real behavior remain available. See the current
+Google setup uses checksum-pinned Antigravity CLI1.5.32. The selected Google
+wizard runs native login/status only and asks before creating a separate private
+file-backed Synqo login. Existing keychain and Gemini CLI credentials are not
+exported or migrated. The auth-only command can report an existing native login,
+while explicitly reporting that the isolated discussion connection still needs the
+wizard. No model session or prompt occurs during setup/checks. Native live model
+behavior remains unverified under authentication-only authorization.
+Existing native provider setup commands and noninteractive start:real behavior
+remain available. See the current
 [account onboarding guide](DEMO.md#connect-your-own-accounts-with-one-launcher).
 Status output never establishes workspace,
 model entitlement or quota. Dependency-installation failures still stop startup.

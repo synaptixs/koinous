@@ -43,6 +43,45 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
+### Google account transport — Antigravity migration (2026-12-16)
+
+Google's provider transport now uses checksum-pinned native Antigravity CLI1.5.32,
+replacing Gemini CLI0.65.0 and its ACP authentication exchange. Existing `gemini`
+and `gemini-2` participant IDs, `GEMINI_*` configuration names and saved schemas
+remain stable. The selected-provider wizard installs a verified official binary
+when needed, then uses `agy login` and `agy login --status` only. Before a new
+private file-backed Google sign-in, it requests explicit consent; it never exports
+an existing keychain account or migrates the old Gemini profile. See
+[the current operational contract](../DEMO.md#connect-your-own-accounts-with-one-launcher).
+
+The runtime sends one NDJSON user event, checks native init-model provenance and
+one successful terminal turn, rejects tool/subagent events, and retains private
+file, process and authenticated network isolation. Native usage counters and
+unknown subscription costs remain explicit. Real verification is authentication
+status only: Antigravity recognizes the existing native Google login, reports no
+browser/model activity, and explicitly says the separate Synqo discussion profile
+still needs the wizard. Codex did not perform that new browser login or a live
+model call. No live quality, entitlement or quota acceptance is claimed.
+
+PKG measurements on the clean base found caller floors of 1/7/4/2/1/3 for
+`geminiPersonalPaths` / `geminiInstallation` / `geminiReply` / `cachedLogin` /
+`geminiSandbox` / `runGemini`; 2/2/7 for `connectGemini` / `authenticateGoogle` /
+`checkGeminiAuthentication`; 12 for `runDemoCommand`. Additional clean-base
+measurements found 8 callers for `connectAccounts` and 12 for
+`preparePersonalDiscussion`. No answer was truncated; TypeScript untraced calls
+are not tracked, so these are floors. Regression gaps identify the start-real and
+auth-check module entry points; focused tests exercise startup functions and the
+auth-check executable refusal path. Native live server startup remains outside
+this authentication-only verification. Existing roadmap gates are unchanged.
+
+Registered KG registry/settings and all1,350 snapshot files, 268 saved-session
+files and 92 Spine knowledge files were hash-verified unchanged; Spine's existing
+Git status/diff also remained identical. No Spine changes or model discussion.
+Official contracts: [native authentication](https://antigravity.google/docs/install/),
+[headless protocol](https://antigravity.google/docs/cli/headless/),
+[release manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_arm64.json).
+
+
 ### Unified Knowledge Graph U1 — 2026-12-02 (offline)
 
 The current user request explicitly resumes source knowledge integration for synqo's

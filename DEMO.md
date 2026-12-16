@@ -73,7 +73,7 @@ replaces node_modules on each launch), then opens guided account setup in an
 interactive terminal. Choose OpenAI, Claude, Grok and/or Gemini and connect your
 own accounts. Existing confirmed OpenAI/Claude logins can be reused or explicitly
 reconnected. Synqo manages Grok's private isolated runtime automatically on macOS
-Apple Silicon; Gemini's pinned CLI is installed privately if needed. No manual VM
+Apple Silicon; Google's pinned Antigravity CLI is installed privately if needed. No manual VM
 configuration, API keys or model prompts are part of setup. See the
 [detailed account flow](#connect-your-own-accounts-with-one-launcher).
 
@@ -421,13 +421,20 @@ managed-VM configuration, provisioning, authentication and egress checks; those
 must pass before a selected Grok participant sends a prompt. `--with-grok` is the
 explicit inference opt-in for that transport. Ordinary startup keeps it disabled.
 
-Gemini uses the installed **Google Gemini CLI 0.65.0** and an existing **Sign in
-with Google** login. Run `gemini` interactively to establish that login separately.
-The default executable is `/opt/homebrew/bin/gemini`; set an absolute
-`GEMINI_CLI_PATH` environment variable for another installation. Pin mismatch
-refuses startup with `--with-gemini`. No package download, browser login, API-key
-fallback or inference is performed by the Gemini startup check. Login, quota and
-model availability remain unverified until an explicitly authorized call.
+Google Gemini now uses **Antigravity CLI 1.5.32** (native macOS Apple Silicon),
+verified against the official release archive and binary hashes. The wizard reuses
+that exact installed binary or downloads it privately; it never runs a remote
+installer script or modifies your ambient CLI. `GEMINI_CLI_PATH` remains the
+absolute-path override, but must name the pinned Antigravity binary, not Gemini CLI.
+The `gemini` / `gemini-2` participant IDs and saved-session formats are unchanged.
+
+The old Gemini OAuth profile is not an Antigravity login. To preserve isolation,
+the wizard asks before creating a **separate Synqo Google sign-in**, whose credential
+file stays under `~/.local/share/synqo/gemini/antigravity-login/` with private modes.
+This requires browser sign-in once. Declining stops Google setup without starting
+a discussion. Existing keychain accounts and the old Gemini profile are untouched;
+Synqo never exports keychain tokens. Reconnect with `npm run demo:live -- --connect`.
+Google connection uses only `agy login` followed by `agy login --status`.
 
 Select an explicit Gemini model ID with **Enter a custom model ID**. The Gemini
 model list shows only `GEMINI_MODEL` if configured; it does not claim to enumerate
@@ -436,19 +443,20 @@ server. No model is picked automatically. Named reasoning controls are unavailab
 on the current Gemini transport. All providers remain selectable per card; a
 five-person roster can use different providers or supported second model slots.
 
-Gemini execution currently requires macOS. Each invocation copies only cached
-Google login files into a private temporary home, excluding user/project settings,
-context, hooks, extensions and MCP servers. Tools are denied by settings; the OS
-sandbox also denies outside files, writes and helper execution. Network traffic
-must traverse the existing authenticated broker, restricted to Google's Code
-Assist and OAuth hosts. Temporary credentials and refreshed local copies are
-removed when the invocation finishes; the original login files stay unchanged.
-The invocation is cancelled after 110 seconds, with bounded output and no Synqo
-retry. Returned metadata must identify only the selected model and zero tools;
-otherwise no replacement response is accepted. Input includes cached tokens;
-output includes candidates plus thought tokens, with thought/cache counts shown
-as breakdowns. Missing counters and subscription USD stay unknown. These counters
-do not establish a ceiling on hidden CLI/backend work.
+Each Google invocation copies only the Synqo Antigravity credential file into a
+private temporary home, excluding user/project settings, context, hooks, extensions
+and MCP servers. Tools are denied by session settings; the OS sandbox denies outside
+files, writes, keychain access and helper execution. Network traffic must traverse
+the authenticated broker, restricted to Google's Code Assist and OAuth hosts.
+Temporary credentials and CLI state are removed after the owned process closes.
+The original login and all Synqo saved sessions remain in place.
+One stdin NDJSON user event is submitted, with a 110-second deadline, bounded
+output and no retry. Only a successful single-turn terminal result is accepted;
+tool/subagent events, multiple turns or conflicting model metadata are refused.
+The stream must report the explicit selected model in its init event. Native input,
+output, thinking and cache counters are retained without adding thinking twice;
+missing counters and subscription USD remain unknown. Transport tests use fake
+responses. Authentication-only verification does not certify live model behavior.
 
 Verification uses five-participant mock discussions, fake CLI confinement tests,
 and installed CLI version/help checks. It certifies no live Google/Grok account
@@ -496,8 +504,9 @@ explicitly without relaxing isolation or substituting another provider.
 
 Private per-user locations under `~/.local/share/synqo/` contain Grok's dedicated
 login, pinned tools and runtime, plus Gemini's private CLI/login when needed.
-OpenAI/Claude use their pinned account-login tools. Gemini uses Google OAuth through
-ACP initialize/authenticate only; no inference session is created during setup.
+OpenAI/Claude use their pinned account-login tools. Google uses Antigravity native login/status only; no inference session is created
+during setup. A new private file-backed login requires explicit wizard consent;
+no existing keychain credential is migrated.
 All login/install children strip API keys and inherited inference switches.
 Credentials are never stored in the checkout or shared between OS users. Existing
 registered KGs, local `.env` knowledge settings and saved sessions stay in place.
@@ -512,16 +521,20 @@ npm run demo:live -- --gemini-check
 Success prints `"authentication": "passed"`, `"browserLoginStarted": false` and
 `"inferencePerformed": false`, then exits with code 0. Failure exits nonzero with
 `"authentication": "not-verified"`; reconnect Google through the wizard and retry.
-The check uses the same pinned CLI and cached credential source as inference,
-copies only approved login files into a disposable private profile, and performs
-ACP initialize/authenticate only. No model session or prompt is sent. Browser
-launch is disabled, the authentication deadline is 30 seconds, and the temporary
-profile is deleted after the owned process closes, including on cancellation.
-Any token refresh affects the disposable copy; original login files stay unchanged.
-No installation, account wizard, VM or app server starts. The command can run while
-the app is open. Authentication does not certify model entitlement or available quota.
-Advanced explicit `GEMINI_CLI_PATH` and `GEMINI_AUTH_HOME` environment settings are
-honored; these paths are never accepted as credential contents or model API keys.
+The check runs the checksum-pinned Antigravity binary with **`login --status` only**.
+It never installs tools, opens a browser, starts a server, creates an inference
+session or submits a prompt. Diagnostics and account identifiers are suppressed.
+The deadline is 30 seconds; cancellation waits for the owned process and removes
+its temporary working directory. `GEMINI_AUTH_HOME` names an explicit Synqo
+Antigravity profile, not the old Gemini OAuth directory. API keys are stripped.
+
+If the Synqo private login exists, output reports `"profile": "synqo-private"` and
+`"discussionConnection": "connected"`. Otherwise, the check can recognize an
+existing native/keychain login without changing its storage: it reports
+`"profile": "existing-native"` and `"discussionConnection": "connect-through-wizard"`.
+That is an account-status check, not a claim that Synqo's isolated discussion
+profile is connected. Use the wizard for the separate connection. Authentication
+status never certifies model entitlement, quota, token refresh or response quality.
 
 Optional standalone Grok commands:
 

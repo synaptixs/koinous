@@ -76,8 +76,9 @@ The launcher installs pinned dependencies using `npm ci` (internet required), th
 opens guided account setup in an interactive terminal. Choose your providers and
 complete their account sign-in. Existing confirmed OpenAI/Claude accounts can be
 reused or reconnected. Grok's private runtime is downloaded and configured
-automatically on macOS Apple Silicon; Gemini's pinned CLI is installed privately
-when needed. No manual VM setup or API key is required. Setup sends no model prompts.
+automatically on macOS Apple Silicon; Google uses pinned Antigravity CLI 1.5.32, installed privately
+when needed. The wizard asks before creating a separate private Google login;
+existing keychain credentials stay unchanged. No manual VM setup or API key is required. Setup sends no model prompts.
 Noninteractive launches retain native account checks and skip unavailable providers.
 
 Existing local KGs can be reused on every launch: save the absolute pinned runtime
