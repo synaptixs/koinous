@@ -1,3 +1,4 @@
+import {GeminiConnectionCheck,ProviderAuthError,type GeminiAuthChecker} from './provider-auth-check.ts';
 import {KnowledgeManagementError} from './knowledge-registry.ts';
 import {FullKnowledgeLimitError} from './knowledge-client.ts';
 import {CollectionError} from './knowledge-collections.ts';
@@ -27,7 +28,7 @@ import {enabledProviders,assertProvidersEnabled} from './provider-config.ts';
 import {usageSummary} from './provider-runtime.ts';
 import {boundedInt,makeReport,originalMarkdown,PROVIDER_LABELS} from './core.ts';
 
-export function createApplication(options: {mode?: string; outputDir?: string; defaults?: Selection; port?: number; adapterFactory?: typeof createAdapters; ollamaFetch?:typeof fetch;modelCatalog?:(provider:CatalogProvider)=>Promise<ModelCatalog>;knowledgeSetup?:KnowledgeSetup} = {}) {
+export function createApplication(options: {mode?: string; outputDir?: string; defaults?: Selection; port?: number; adapterFactory?: typeof createAdapters; ollamaFetch?:typeof fetch;modelCatalog?:(provider:CatalogProvider)=>Promise<ModelCatalog>;knowledgeSetup?:KnowledgeSetup;personalAccountChecks?:boolean;geminiAuthChecker?:GeminiAuthChecker} = {}) {
 const port=options.port ?? boundedInt(process.env.PORT,3030,1,65535);
 const host='127.0.0.1';
 const mode=options.mode || process.env.MODE || 'mock';
@@ -42,8 +43,11 @@ const outputDir=options.outputDir ?? resolve('runs');
 const engine=new Engine((session,stage)=>factory(mode,session.selection!.providers,session.selection!.models,stage?.effort,stage?.effort,!!stage,session.selection!.efforts),outputDir);
 const saved=new SavedSessions(outputDir);
 const knowledge=options.knowledgeSetup??new KnowledgeSetup();
+const personalAccountChecks=(options.personalAccountChecks??mode==='real')&&mode==='real'&&process.platform==='darwin'&&process.arch==='arm64';
+const googleCheck=new GeminiConnectionCheck(options.geminiAuthChecker);
 const html=readFileSync(new URL('../public/index.html',import.meta.url));
 const script=readFileSync(new URL('../public/app.js',import.meta.url));
+const providerAuthScript=readFileSync(new URL('../public/provider-auth-ui.js',import.meta.url));
 const knowledgeScript=readFileSync(new URL('../public/knowledge-ui.js',import.meta.url));
 function json(res:any,code:number,obj:any){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));}
 // Snapshot metadata is capped at 256 KiB; allow its source IDs plus query/envelope.
@@ -51,7 +55,7 @@ const knowledgeBodyLimit=320*1024;
 async function body(req:any,limit=16000){let s='';for await (const chunk of req){s+=chunk;if(s.length>limit)throw new Error('Request body too large');}return JSON.parse(s || '{}');}
 let stopping=false;
 const active=new Set<Promise<void>>();
-async function shutdown(){stopping=true;knowledge.clear();for(const s of engine.sessions.values())engine.cancel(s);await Promise.allSettled([...active]);}
+async function shutdown(){stopping=true;knowledge.clear();for(const s of engine.sessions.values())engine.cancel(s);await Promise.allSettled([...active,googleCheck.shutdown()]);}
 const handler=async(req:IncomingMessage,res:ServerResponse)=>{
   const url=new URL(req.url||'/',`http://${host}:${port}`);
   try{
@@ -60,6 +64,23 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
     if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'"});return res.end(html);}
     if(req.method==='GET'&&url.pathname==='/app.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(script);}
     if(req.method==='GET'&&url.pathname==='/knowledge-ui.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(knowledgeScript);}
+    if(req.method==='GET'&&url.pathname==='/provider-auth-ui.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(providerAuthScript);}
+    if(url.pathname.startsWith('/api/provider-auth')){
+      if(!personalAccountChecks)return json(res,403,{error:'Personal account checks are unavailable on this server.'});
+      if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket?.remoteAddress??'')||!['localhost:'+port,'127.0.0.1:'+port].includes(req.headers.host??'')||req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&!['http://localhost:'+port,'http://127.0.0.1:'+port].includes(req.headers.origin))return json(res,403,{error:'Local same-origin access required.'});
+      if(url.pathname!=='/api/provider-auth/gemini/check')return json(res,404,{error:'Not found'});
+      if(req.method!=='POST')return json(res,405,{error:'Use the Check Gemini connection button.'});
+      if(stopping)return json(res,503,{error:'Application is shutting down'});
+      if(url.search||req.headers['x-synqo-auth-check']!=='1'||req.headers['content-type']?.split(';')[0]?.trim()!=='application/json')return json(res,400,{error:'Invalid connection-check request.'});
+      const abort=new AbortController(),stop=()=>{if(!res.writableEnded)abort.abort();};res.once('close',stop);req.once('aborted',stop);
+      try{
+        let value:unknown;try{value=await body(req,1024);}catch{return json(res,400,{error:'Invalid connection-check request.'});}
+        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length)return json(res,400,{error:'Connection checks accept no prompts, credentials or configuration.'});
+        const result=await googleCheck.run(abort.signal);if(!res.destroyed)return json(res,200,result);
+      }catch(error){if(!res.destroyed)return json(res,error instanceof ProviderAuthError?error.status:503,{error:error instanceof ProviderAuthError?error.message:'Gemini connection check unavailable.',authentication:'not-verified',browserLoginStarted:false,inferencePerformed:false});}
+      finally{res.off('close',stop);req.off('aborted',stop);}
+      return;
+    }
     if(url.pathname.startsWith('/api/knowledge')){
       if(req.headers.host&&!['localhost:'+port,'127.0.0.1:'+port].includes(req.headers.host))return json(res,403,{error:'Host denied'});
       if(stopping)return json(res,503,{error:'Application is shutting down'});
@@ -105,7 +126,7 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
       try{return json(res,200,await ollamaModels(provider,options.ollamaFetch));}
       catch{return json(res,503,{error:'Ollama model list unavailable. Start Ollama and register models, then refresh. No inference was requested.'});}
     }
-    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{status:'ok',mode,reasoningLevels:REASONING_LEVELS,research:researchAvailability(),...(enabledProviders().includes('ollama-cloud')?{ollamaCloudSetup:ollamaCloudSetup()}:{}),providerAccountTypes:['personal','enterprise'],workspaceVerified:false,agents:providers,availableProviders:enabledProviders().map(id=>({id,label:PROVIDER_LABELS[id],defaultModel:configuredModels[id] || ''})),availableParticipants:PARTICIPANTS.filter(id=>enabledProviders().includes(providerFor(id))).map(id=>({id,provider:providerFor(id),modelDiscovery:true,group:isOllama(providerFor(id))?'ollama':undefined,requiresInstalledModel:providerFor(id)==='ollama-local',effortMode:isOllama(providerFor(id))?'model-default':'role',label:PROVIDER_LABELS[providerFor(id)]+(id===providerFor(id)?' · Participant 1':' · Participant 2'),defaultModel:defaults.models[id]||configuredModels[providerFor(id)]||''})),authentication:mode==='real'?'subscription':'mock',inferenceEnabled:mode==='mock'||process.env.KOINOUS_ENABLE_INFERENCE==='1',maxRounds:3,maxCalls:providers.length*3,readOnly:true});
+    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{status:'ok',mode,providerAuthChecks:{gemini:{available:personalAccountChecks,transport:'antigravity',enabledForDiscussions:enabledProviders().includes('gemini')}},reasoningLevels:REASONING_LEVELS,research:researchAvailability(),...(enabledProviders().includes('ollama-cloud')?{ollamaCloudSetup:ollamaCloudSetup()}:{}),providerAccountTypes:['personal','enterprise'],workspaceVerified:false,agents:providers,availableProviders:enabledProviders().map(id=>({id,label:PROVIDER_LABELS[id],defaultModel:configuredModels[id] || ''})),availableParticipants:PARTICIPANTS.filter(id=>enabledProviders().includes(providerFor(id))).map(id=>({id,provider:providerFor(id),modelDiscovery:true,group:isOllama(providerFor(id))?'ollama':undefined,requiresInstalledModel:providerFor(id)==='ollama-local',effortMode:isOllama(providerFor(id))?'model-default':'role',label:PROVIDER_LABELS[providerFor(id)]+(id===providerFor(id)?' · Participant 1':' · Participant 2'),defaultModel:defaults.models[id]||configuredModels[providerFor(id)]||''})),authentication:mode==='real'?'subscription':'mock',inferenceEnabled:mode==='mock'||process.env.KOINOUS_ENABLE_INFERENCE==='1',maxRounds:3,maxCalls:providers.length*3,readOnly:true});
     if(req.method==='GET'&&url.pathname==='/api/sessions'){
       const query=historyQuery(url.searchParams);
       const found=saved.list();

@@ -201,7 +201,7 @@ function refresh(preferredAuthor) {
   const unavailableResearch=['web','both'].includes($('researchMode').value)&&!webSearchAvailable;
   const unavailableParticipant=rows.some(row=>!row.id||!participantOptions.some(option=>option.id===row.id));
   const researchEnabled=['wikipedia','web','both'].includes($('researchMode').value),badQuery=researchEnabled&&(!$('researchQuery').value.trim()||$('researchQuery').value.length>300),missingIdea=!$('question').value.trim(),longContext=$('context').value.length>6000;
-  const error = !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>['grok','gemini'].includes(row.provider)))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>5 ? 'Choose at most five participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
+  const error = globalThis.synqoProviderAuth?.pending() ? 'Gemini connection check running. Wait or cancel the check before starting.' : !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>['grok','gemini'].includes(row.provider)))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>5 ? 'Choose at most five participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
   $('selectionError').textContent = error || (!inferenceEnabled ? 'Inference is disabled. Saved discussions can still be reviewed.' : '');
   $('run').disabled = busy || historyLoading || feedbackPending || pendingEffort || reviewingSaved || workspaceView!=='new' || !!error || longContext || invalidEffort || !inferenceEnabled;
   if(pendingEffort)$('selectionError').textContent='Loading model or reasoning choices. Wait before starting.';
@@ -248,7 +248,7 @@ function refresh(preferredAuthor) {
   }
   $('plannedCalls').textContent = targeted?3:rows.length * Number($('rounds').value);
   if (!sessionId) $('maxCalls').textContent = $('plannedCalls').textContent;
-  renderWorkspace();renderFeedback();globalThis.synqoKnowledge?.setBusy(busy);
+  renderWorkspace();renderFeedback();globalThis.synqoKnowledge?.setBusy(busy);globalThis.synqoProviderAuth?.setBusy(busy);
   return !error&&!longContext&&!invalidEffort&&!pendingEffort;
 }
 function append(title, body, who = '') {
@@ -550,6 +550,7 @@ const configurationReady = fetch('/api/health').then(async response => {
   const health = await response.json();
   reasoningLevels=health.reasoningLevels||{};
   cloudSetup=health.ollamaCloudSetup||null;
+  globalThis.synqoProviderAuth?.configure(health.providerAuthChecks?.gemini);
   inferenceEnabled = health.mode === 'mock' || health.inferenceEnabled === true;
   webSearchAvailable=health.research?.web===true;
   for(const option of $('researchMode').children)if(['web','both'].includes(option.value))option.disabled=!webSearchAvailable;
@@ -830,3 +831,5 @@ async function restoreSavedView() {
 void restoreSavedView();
 
 if(globalThis.synqoKnowledge)globalThis.synqoKnowledge.onchange=()=>refresh();
+
+if(globalThis.synqoProviderAuth)globalThis.synqoProviderAuth.onchange=()=>refresh();

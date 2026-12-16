@@ -528,7 +528,23 @@ Credentials are never stored in the checkout or shared between OS users. Existin
 registered KGs, local `.env` knowledge settings and saved sessions stay in place.
 The wizard does not modify `.env`, the KG registry or Spine.
 
-To verify Gemini separately after Google sign-in, run:
+To verify Gemini **in the app**, start `npm run demo:live`, open the printed local
+URL and find **Google Gemini · Antigravity** under **Participants and models**.
+Click **Check Gemini connection**. No idea or selected model is required.
+Success reads **Connected using your existing Antigravity login**, with transport,
+login source, isolation **Passed** and **Model prompts: None**. Cancel stops an
+in-progress check. A failed check allows retry and never starts another sign-in.
+The control is available in the local real app on macOS Apple Silicon, including
+when Gemini is off for discussions. It does not change provider availability or
+participants. Authentication does not verify model entitlement or quota.
+
+The browser does not receive credentials or account identifiers. Only an explicit
+same-origin button POST can initiate the bounded, one-at-a-time check; loading the
+page or health endpoint does nothing. Start is disabled while a check is pending.
+Tenant-scoped servers and mock demos cannot use workstation account checks.
+
+The separate terminal-only check remains available:
+
 
 ```sh
 npm run demo:live -- --gemini-check

@@ -43,6 +43,48 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
+### In-app Gemini authentication-only check (2026-12-16)
+
+The local real app now exposes **Check Gemini connection** in **Participants and
+models**, reusing the existing Antigravity native login and auth-only checker.
+The explicit button works without an idea or model selection, including when
+Gemini is disabled for discussions. It does not enable a provider or modify the
+participant roster. Status separates authenticated login, transport, isolation
+and no model prompts from unverified entitlement/quota. Loading the page never
+runs authentication. Pending checks can be cancelled and block Start in the UI.
+
+The new endpoint accepts only an empty JSON POST with a fixed custom header,
+loopback peer, local Host and same-origin browser access. It rejects prompts,
+credentials and configuration; only whitelisted metadata reaches the browser.
+One check runs at a time with a45-second outer bound. Disconnect/shutdown aborts
+the owned checker and waits for its cleanup. Mock and protected tenant servers
+cannot read personal workstation accounts. Existing native keychain projection,
+OAuth-only egress and worker isolation are unchanged.
+
+Acceptance: the actual browser button passed using Antigravity1.5.32 and the
+existing macOS Keychain login; the panel showed isolation Passed and Model prompts
+None. No discussion, model prompt or new sign-in was started. Before/after hashes
+and file counts matched for1350 snapshot files,268 saved-session files,92 Spine
+knowledge files, the registry and local.env; Spine HEAD, status and diff matched.
+The existing3030 server was preserved; browser verification used an isolated3032
+preview with inference disabled. Nine new regression tests cover API boundaries,
+whitelisted results, no engine/adapters/artifacts, concurrency, cancellation,
+shutdown, tenant refusal and explicit-click UI behavior. Full gate results are
+recorded in the delivery PR. An initial gate found a pre-existing missing-runtime
+fixture assumption invalid on this configured workstation; the unchanged suite
+was rerun with an isolated test HOME.
+
+PKG measurements on clean1880068: createApplication32 callers/2 docs,
+createProtectedApplication7 callers/1 doc, public/app.refresh32 callers/1 doc,
+public/app module0 callers/1 doc. All answers were untruncated; TypeScript and
+JavaScript untraced calls are not tracked, so caller counts are a floor.
+regression_gaps named server/demo/start-real/secure-server entry points and UI
+restoration, navigation, selection and saved-session paths; existing UI/security
+regressions and new HTTP/VM tests exercise these surfaces. No auth-core symbols
+or Spine files changed. Overall65%, P6 offline80%, enterprise and empirical gates
+remain deferred.
+
+
 ### Follow-up to merged PR44 — reuse the existing Antigravity login (2026-12-16)
 
 PR44 was already merged at eb4499a before this follow-up began. This revision

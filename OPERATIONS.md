@@ -73,6 +73,16 @@ Temporary profiles were deleted; original native files/keychain metadata were
 unchanged. Both native modes read antigravity-oauth-token; its unified metadata
 must match the selected account family. A suffixed file is not accepted by1.5.32.
 Authentication verification does not establish model entitlement or live quality.
+The local real app exposes **Check Gemini connection** in Participants and models.
+It reuses this exact native auth-only path on explicit click, with a45-second
+outer bound, cancellation on browser disconnect and cleanup awaited at shutdown.
+The endpoint accepts only an empty JSON object and fixed custom header from a
+loopback peer with local Host and same-origin Origin; browser cross-site requests
+are denied. One check runs at a time. Results contain only whitelisted status
+metadata; diagnostics, account identity and credentials are suppressed. Mock and
+protected tenant servers deny personal checks. No engine session or saved artifact
+is created, and provider/participant settings are unchanged.
+
 Existing native provider setup commands and noninteractive start:real behavior
 remain available. See the current
 [account onboarding guide](DEMO.md#connect-your-own-accounts-with-one-launcher).

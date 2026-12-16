@@ -81,6 +81,11 @@ when needed. Google reuses the existing Antigravity login without another sign-i
 A disposable credential copy supports the isolated worker; the original login stays unchanged. No manual VM setup or API key is required. Setup sends no model prompts.
 Noninteractive launches retain native account checks and skip unavailable providers.
 
+In the app, open **Participants and models → Check Gemini connection** to verify
+your existing Antigravity login without choosing models or entering an idea.
+The result shows transport, login source, isolation and **Model prompts: None**.
+This does not enable Gemini, change participants, or verify model access/quota.
+
 Existing local KGs can be reused on every launch: save the absolute pinned runtime
 and registry paths as `SYNQO_KNOWLEDGE_PYTHON` and `SYNQO_KNOWLEDGE_REGISTRY` in the
 project's ignored `.env` (see `.env.example`). `demo:live` reads only the
