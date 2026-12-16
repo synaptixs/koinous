@@ -216,9 +216,9 @@ test('reasoning metadata route uses only injected Ollama show, preserves exact v
  assert.equal((await request('/api/models?provider=ollama-local&model=bad%20model')).status,400);assert.equal(paths.length,before);assert.equal(app.engine.sessions.size,0);await app.shutdown();
 });
 
-test('Gemini metadata uses explicit server configuration even when it is outside the initial roster; it sends no prompt',async t=>{
+test('mock Gemini catalog remains offline and distinguishes synthetic models from configured picker defaults',async t=>{
  const app=createApplication({mode:'mock',defaults:{providers:['codex','claude'],models:{codex:'a',claude:'b',gemini:'gemini-explicit-fixture'}}});t.after(()=>app.shutdown());
  async function get(url:string){let payload='';await app.handler({method:'GET',url,headers:{}} as IncomingMessage,{writeHead(){},end(body:string){payload=body;}} as unknown as ServerResponse);return JSON.parse(payload);}
- const catalog=await get('/api/models?provider=gemini');assert.deepEqual(catalog.models,['gemini-explicit-fixture']);assert.equal(catalog.availabilityVerified,false);assert.equal(catalog.inferencePerformed,false);assert.equal(app.engine.sessions.size,0);
+ const catalog=await get('/api/models?provider=gemini');assert.deepEqual(catalog.models,['mock-gemini-a','mock-gemini-b']);assert.equal(catalog.source,'mock');assert.equal(catalog.availabilityVerified,false);assert.equal(catalog.inferencePerformed,false);assert.equal(app.engine.sessions.size,0);
  const health=await get('/api/health');assert.equal(health.availableProviders.find((p:any)=>p.id==='gemini').defaultModel,'gemini-explicit-fixture');
 });

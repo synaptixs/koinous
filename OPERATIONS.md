@@ -215,6 +215,46 @@ P2/P5 completion; P2 was separately accepted through UKG (PR31), while P5 remain
 deferred.
 
 
+## Account model discovery without inference
+
+Only an explicit **Load models / Refresh models** action reads the Grok or
+Antigravity account catalog. `GET /api/models?provider=grok` or `provider=gemini`
+requires the app's `X-Synqo-Model-Catalog: 1` header, a loopback peer, local Host
+and same-origin browser access. Extra query settings and cross-site requests are
+refused. Enabled providers remain separate from the initial participant roster.
+Mock mode returns synthetic catalogs without credentials; protected tenant servers
+continue to deny `/api/models`. Page load and saved-session reopen do no discovery.
+
+Antigravity1.5.32 runs fixed `models` argv with EOF stdin, the existing active-login
+projection and a temporary700 home. Its metadata-only sandbox additionally reads
+the system hosts file/path metadata, forces Go's file resolver and permits a loopback-only
+in-process listener required by the pinned CLI. It does not permit helper/fork
+execution, source-profile/keychain reads, outside-file access or outbound access
+to other local services. Outbound connections remain broker-only, exact hosts:
+daily-cloudcode-pa.googleapis.com, cloudcode-pa.googleapis.com,
+oauth2.googleapis.com and www.googleapis.com (native account eligibility/userinfo).
+Avatar and telemetry destinations stay denied. The existing authentication-only
+and inference sandboxes are unchanged. No permanent credential is saved.
+
+Grok1.0.70 runs fixed `models` argv in its existing managed VM, namespaces and
+exact-host egress. The guest metadata mode closes native stdin and exposes no ACP
+session channel. Unknown operations fail before staging credentials. It reads to
+bounded clean EOF and checks process exit, then reaps children and removes the
+owned profile/VM. Failed or cancelled provisioning still reaches owned teardown.
+The default personal runtime paths are resolved without installation or sign-in;
+operator-managed `runtime=vm` is refused rather than silently substituted.
+
+One discovery per provider runs at a time. Grok provisioning has a300-second outer
+bound, Antigravity45 seconds, native command/output60 seconds/1MiB; cleanup can add
+time. Disconnect and application shutdown cancel and await cleanup. A pending
+catalog blocks new discussion dispatch, including after a picker switches provider.
+Catalogs exist only in the page's memory; explicit refresh reads the active account
+again. Native text/errors/account identity never reach the API; only parsed IDs,
+labels and totals do. Up to200 explicit IDs are displayed, with total/truncation
+and omitted aliases reported. Empty or unexpected native output fails explicitly;
+no server-default fallback is presented as discovery. Discovery verifies catalog
+access, not model execution, response quality, entitlement or quota.
+
 ## Optional local knowledge previews
 
 `npm run demo:live` reads the documented `SYNQO_KNOWLEDGE_*` settings in `.env.example`

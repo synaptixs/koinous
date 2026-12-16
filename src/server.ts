@@ -1,3 +1,4 @@
+import {AccountModelDiscovery,type AccountCatalogLoader} from './account-model-catalog.ts';
 import {GeminiConnectionCheck,ProviderAuthError,type GeminiAuthChecker} from './provider-auth-check.ts';
 import {KnowledgeManagementError} from './knowledge-registry.ts';
 import {FullKnowledgeLimitError} from './knowledge-client.ts';
@@ -28,7 +29,7 @@ import {enabledProviders,assertProvidersEnabled} from './provider-config.ts';
 import {usageSummary} from './provider-runtime.ts';
 import {boundedInt,makeReport,originalMarkdown,PROVIDER_LABELS} from './core.ts';
 
-export function createApplication(options: {mode?: string; outputDir?: string; defaults?: Selection; port?: number; adapterFactory?: typeof createAdapters; ollamaFetch?:typeof fetch;modelCatalog?:(provider:CatalogProvider)=>Promise<ModelCatalog>;knowledgeSetup?:KnowledgeSetup;personalAccountChecks?:boolean;geminiAuthChecker?:GeminiAuthChecker} = {}) {
+export function createApplication(options: {mode?: string; outputDir?: string; defaults?: Selection; port?: number; adapterFactory?: typeof createAdapters; ollamaFetch?:typeof fetch;modelCatalog?:(provider:CatalogProvider)=>Promise<ModelCatalog>;knowledgeSetup?:KnowledgeSetup;personalAccountChecks?:boolean;accountModelCatalog?:AccountCatalogLoader;geminiAuthChecker?:GeminiAuthChecker} = {}) {
 const port=options.port ?? boundedInt(process.env.PORT,3030,1,65535);
 const host='127.0.0.1';
 const mode=options.mode || process.env.MODE || 'mock';
@@ -45,6 +46,7 @@ const saved=new SavedSessions(outputDir);
 const knowledge=options.knowledgeSetup??new KnowledgeSetup();
 const personalAccountChecks=(options.personalAccountChecks??mode==='real')&&mode==='real'&&process.platform==='darwin'&&process.arch==='arm64';
 const googleCheck=new GeminiConnectionCheck(options.geminiAuthChecker);
+const accountModels=new AccountModelDiscovery(options.accountModelCatalog);
 const html=readFileSync(new URL('../public/index.html',import.meta.url));
 const script=readFileSync(new URL('../public/app.js',import.meta.url));
 const providerAuthScript=readFileSync(new URL('../public/provider-auth-ui.js',import.meta.url));
@@ -55,7 +57,7 @@ const knowledgeBodyLimit=320*1024;
 async function body(req:any,limit=16000){let s='';for await (const chunk of req){s+=chunk;if(s.length>limit)throw new Error('Request body too large');}return JSON.parse(s || '{}');}
 let stopping=false;
 const active=new Set<Promise<void>>();
-async function shutdown(){stopping=true;knowledge.clear();for(const s of engine.sessions.values())engine.cancel(s);await Promise.allSettled([...active,googleCheck.shutdown()]);}
+async function shutdown(){stopping=true;knowledge.clear();for(const s of engine.sessions.values())engine.cancel(s);await Promise.allSettled([...active,googleCheck.shutdown(),accountModels.shutdown()]);}
 const handler=async(req:IncomingMessage,res:ServerResponse)=>{
   const url=new URL(req.url||'/',`http://${host}:${port}`);
   try{
@@ -119,7 +121,18 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
         try{return json(res,200,await (options.modelCatalog??providerModelCatalog)(provider));}
         catch{return json(res,503,{error:'Model catalog unavailable. Check the provider login, then Refresh models. No prompt was sent.'});}
       }
-      if(provider==='grok'||provider==='gemini'){const model=configuredModels[provider];return json(res,200,{provider,models:model?[model]:[],labels:{},total:model?1:0,truncated:false,source:'server-configuration',availabilityVerified:false,inferencePerformed:false});}
+      if(provider==='grok'||provider==='gemini'){
+        if(mode==='mock')return json(res,200,{provider,models:[`mock-${provider}-a`,`mock-${provider}-b`],labels:{},total:2,truncated:false,omitted:0,source:'mock',availabilityVerified:false,inferencePerformed:false});
+        if(!personalAccountChecks||!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket?.remoteAddress??'')||!['localhost:'+port,'127.0.0.1:'+port].includes(req.headers.host??'')||req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&!['http://localhost:'+port,'http://127.0.0.1:'+port].includes(req.headers.origin))return json(res,403,{error:'Local same-origin account model discovery required.'});
+        if(req.headers['x-synqo-model-catalog']!=='1'||[...url.searchParams.keys()].some(key=>key!=='provider')||url.searchParams.getAll('provider').length!==1)return json(res,400,{error:'Use Load models to request provider metadata.'});
+        if(stopping||[...engine.sessions.values()].some(session=>!TERMINAL.has(session.status)))return json(res,409,{error:'Wait for the current operation to finish before loading account models.'});
+        const abort=new AbortController(),stop=()=>{if(!res.writableEnded)abort.abort();};res.once('close',stop);
+        const loading=accountModels.run(provider,abort.signal),tracked=loading.then(()=>{},()=>{});active.add(tracked);
+        try{const catalog=await loading;if(!res.destroyed)return json(res,200,catalog);}
+        catch{if(!res.destroyed)return json(res,503,{error:'Account model catalog unavailable. Check your existing provider login and retry Load models. No discussion or prompt was started.'});}
+        finally{active.delete(tracked);res.off('close',stop);}
+        return;
+      }
       if(!isOllama(provider))return json(res,400,{error:'Choose an enabled provider'});
       // Explicit metadata refresh only; mock mode must not touch a real daemon.
       if(mode==='mock')return json(res,200,{provider,models:provider==='ollama-local'?['demo-local:small','demo-local:large']:['demo-cloud:small','demo-cloud:large'],total:2,truncated:false,unsupported:0,source:'mock',inferencePerformed:false});
@@ -135,6 +148,7 @@ const handler=async(req:IncomingMessage,res:ServerResponse)=>{
       return json(res,200,historyPage([...byId.values()],query,found.unavailable,found.truncated));
     }
     if(req.method==='POST'&&url.pathname==='/api/sessions'){
+      if(accountModels.pending())return json(res,409,{error:'Account model discovery is running. Wait before starting a discussion.'});
       if(stopping)return json(res,503,{error:'Application is shutting down'});
       const d=await body(req,knowledgeBodyLimit);
       const {knowledgePreview:submittedPreview,...sessionBody}=d;
