@@ -48,6 +48,8 @@ export function geminiSandbox(root:string,cli:string,port?:number){
 (deny default)
 (import "dyld-support.sb")
 (allow sysctl-read)
+; Native Go TLS requires the certificate-trust service, not keychain/helper access.
+(allow mach-lookup (global-name "com.apple.trustd.agent"))
 (allow process-exec (literal ${quote(cli)}))
 (allow file-read* file-map-executable (literal ${quote(cli)})  (subpath "/usr/lib") (subpath "/System/Library") (subpath "/usr/share/icu"))
 (allow file-read-metadata (path-ancestors ${quote(cli)}) (path-ancestors ${quote(root)}))

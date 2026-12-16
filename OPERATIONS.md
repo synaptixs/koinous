@@ -58,15 +58,21 @@ Google account without another sign-in or persistent Synqo login profile. Synqo'
 trusted parent reads only the active Antigravity keychain item; the worker receives
 a mode-600 disposable copy in its private home. The worker retains no access to
 the OS keychain, helpers, user settings/hooks or outside files. The original login
-is never rewritten. The status check uses the same projection and sandbox with all
-network access denied, then deletes the copy after the owned process closes.
+is never rewritten. The status check uses the same projection and sandbox, with direct network denied
+and only oauth2.googleapis.com reachable through the authenticated egress broker.
+This permits native OAuth refresh, while Google model hosts remain denied. It
+deletes the copy after the owned process closes. Native TLS certificate checks
+use only com.apple.trustd.agent; general keychain/helper access remains denied.
 Source selection follows the native legacy/unified marker and explicit
 `AGY_UNIFIED_LOGIN`; a missing active session never substitutes an inactive account.
 An explicit `GEMINI_AUTH_HOME` remains a file-only Antigravity profile override.
 Keychain failures and corrupt credentials fail closed without browser sign-in,
-API-key fallback or a model call. Actual credential-transfer verification for this
-revision is pending explicit approval after automatic approval review rejected the
-real-account probe; synthetic isolation tests do not establish real authentication.
+API-key fallback or a model call. The authorized real native1.5.32 status check
+passed using the existing unified keychain login, with no browser or inference.
+Temporary profiles were deleted; original native files/keychain metadata were
+unchanged. Both native modes read antigravity-oauth-token; its unified metadata
+must match the selected account family. A suffixed file is not accepted by1.5.32.
+Authentication verification does not establish model entitlement or live quality.
 Existing native provider setup commands and noninteractive start:real behavior
 remain available. See the current
 [account onboarding guide](DEMO.md#connect-your-own-accounts-with-one-launcher).

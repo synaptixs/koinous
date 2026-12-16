@@ -61,17 +61,43 @@ user settings/hooks or saved history is rewritten. No credential is placed in
 argv, forwarded through launcher environment settings, logged or persisted in
 Synqo storage. Worker filesystem/helper/keychain isolation and authenticated
 inference egress remain in force. Auth-only preflight uses the same projection and
-sandbox with network wholly denied and only native `login --status`; teardown
+sandbox, with direct network denied, only oauth2.googleapis.com admitted through
+the authenticated broker, and only native `login --status`; teardown
 awaits owned process close and deletes temporary credentials on all outcomes.
 
-**Real-account acceptance is pending.** Metadata-only inspection confirmed the
-active unified keychain item exists; no credential value was read. Automatic
-approval review rejected the proposed real-account probe because transferring an
-OAuth credential from its keychain into a temporary file requires explicit user
-authorization. The rejected probe did not execute and was not retried indirectly.
-Native version/help checks and synthetic credential/isolation tests do not prove
-real authentication. Keep the follow-up PR draft until the exact auth-only probe is approved
-and passes. No real model, browser login or discussion has been started.
+**Authentication-only acceptance passed after explicit user authorization.** The
+initial automatic review pause and rejected probe were superseded by the user's
+instruction to finish the described verification. The first authorized check
+failed safely and deleted its temporary profile. Native1.5.32 probes then exposed
+three compatibility requirements: both modes read the canonical
+`antigravity-oauth-token` filename; native status may refresh the OAuth token; and
+native Go TLS needs the macOS `com.apple.trustd.agent` certificate-trust service.
+The parent still selects only the active keychain slot, and now validates the
+payload's `unified` flag before projection or matching-file fallback. No inactive
+account is substituted. The worker retains no keychain/helper/outside-file access;
+auth-only network is limited to the OAuth broker, excluding Google model hosts.
+
+The final `npm run demo:live -- --gemini-check` exited0 on2026-12-16T15:48:26Z:
+Antigravity1.5.32, existing-native profile, keychain source, unified session,
+authentication/isolation passed, discussionConnection connected,
+browserLoginStarted false, inferencePerformed false, entitlement not-verified.
+No temporary profiles remained. Before/after native keychain metadata and native
+credential files were identical. No sign-in, app server, model prompt or discussion
+was started. Earlier failed checks remain recorded in the external work notes;
+they are not hidden or counted as model failures.
+
+New regression coverage uses the pinned native CLI with synthetic invalid-token
+data to verify that both modes actually read the projected file, instead of
+relying solely on a fake CLI that mirrored the wrong suffixed filename. Broker
+coverage refuses Google model destinations before DNS and permits only OAuth.
+PKG measurements before these repairs found projectAntigravityLogin11 callers,
+credential1 caller, authenticateGoogle0 typed callers and geminiSandbox3 callers;
+no answers truncated, TypeScript untraced calls not tracked. authenticateGoogle
+was reported uncovered by the graph, so direct production-sandbox tests and the
+real auth-only acceptance check were used; that graph gap is not represented as
+complete static call tracing. OAuth/TLS measurements used an exact clean3139cbf
+source archive because the working tree already contained the filename repair.
+Model entitlement and live inference quality remain outside this acceptance.
 
 Before edits, PKG caller floors on856a56b were: cachedLogin1, runGemini3,
 connectGemini4, authenticateGoogle1, checkGeminiAuthentication7, connectAccounts8,

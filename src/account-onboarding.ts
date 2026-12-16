@@ -1,3 +1,4 @@
+import {WorkerEgress} from './worker-egress.ts';
 import {spawn} from 'node:child_process';
 import {mkdirSync,mkdtempSync,rmSync,realpathSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -28,10 +29,12 @@ export async function connectGemini(signal:AbortSignal,options:{install?:typeof 
  await (options.check??checkGeminiAuthentication)(signal,()=>({cli,root:paths.base}));
  signal.throwIfAborted();process.env.GEMINI_CLI_PATH=cli;
 }
+export const GOOGLE_AUTH_HOSTS=['oauth2.googleapis.com'] as const;
 export async function authenticateGoogle(cli:string,root:string,signal:AbortSignal,session:'unified'|'legacy'){
- signal.throwIfAborted();
+ signal.throwIfAborted();const broker=new WorkerEgress(GOOGLE_AUTH_HOSTS);
+ try{const proxy=await broker.start();signal.throwIfAborted();
  await new Promise<void>((resolve,reject)=>{
-  const child=spawn('/usr/bin/sandbox-exec',['-p',geminiSandbox(root,cli),cli,'login','--status'],{cwd:join(root,'workspace'),shell:false,detached:true,env:{HOME:join(root,'home'),PATH:'/usr/bin:/bin',LANG:'en_US.UTF-8',TMPDIR:join(root,'tmp'),AGY_CLI_DISABLE_AUTO_UPDATE:'1',AGY_CLI_FORCE_FILE_TOKEN_STORAGE:'1',AGY_UNIFIED_LOGIN:session==='unified'?'true':'false',NO_BROWSER:'true',CI:'true',KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0'},stdio:['ignore','pipe','pipe']});
+  const child=spawn('/usr/bin/sandbox-exec',['-p',geminiSandbox(root,cli,proxy.port),cli,'login','--status'],{cwd:join(root,'workspace'),shell:false,detached:true,env:{HOME:join(root,'home'),PATH:'/usr/bin:/bin',LANG:'en_US.UTF-8',TMPDIR:join(root,'tmp'),AGY_CLI_DISABLE_AUTO_UPDATE:'1',AGY_CLI_FORCE_FILE_TOKEN_STORAGE:'1',AGY_UNIFIED_LOGIN:session==='unified'?'true':'false',NO_BROWSER:'true',CI:'true',KOINOUS_ENABLE_INFERENCE:'0',GROK_BUILD_ENABLE_INFERENCE:'0',HTTPS_PROXY:proxy.url,HTTP_PROXY:proxy.url,https_proxy:proxy.url,http_proxy:proxy.url,NO_PROXY:'',no_proxy:''},stdio:['ignore','pipe','pipe']});
   let failed=false,bytes=0,force:ReturnType<typeof setTimeout>|undefined;
   const kill=(kind:NodeJS.Signals)=>{try{if(child.pid)process.kill(-child.pid,kind);}catch{/* closed */}};
   const stop=()=>{failed=true;kill('SIGTERM');force??=setTimeout(()=>kill('SIGKILL'),500);};
@@ -39,6 +42,7 @@ export async function authenticateGoogle(cli:string,root:string,signal:AbortSign
   const collect=(chunk:Buffer)=>{bytes+=chunk.length;if(bytes>65536)stop();};child.stdout.on('data',collect);child.stderr.on('data',collect);
   child.once('close',code=>{clearTimeout(timer);clearTimeout(force);signal.removeEventListener('abort',stop);kill('SIGKILL');if(failed||code!==0)reject(Error('Existing Antigravity authentication was not verified inside isolation. No new sign-in or model prompt was started.'));else resolve();});
  });
+ }finally{await broker.close();}
 }
 export async function checkGeminiAuthentication(signal:AbortSignal,installation=geminiInstallation,options:{project?:typeof cachedLogin;authenticate?:typeof authenticateGoogle}={}){
  signal.throwIfAborted();const installed=installation(),root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-google-check-')));

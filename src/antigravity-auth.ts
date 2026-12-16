@@ -36,12 +36,12 @@ function regular(path:string,max:number,optional=false):Buffer|null{
  catch(error){if(optional&&(error as NodeJS.ErrnoException).code==='ENOENT')return null;throw failure();}
  finally{if(fd!==undefined)closeSync(fd);}
 }
-function credential(raw:Buffer){
+function credential(raw:Buffer,session:AntigravitySession){
  const text=raw.toString('utf8').trim(),prefix='go-keyring-base64:';let bytes:Buffer;
  if(text.startsWith(prefix)){
   const body=text.slice(prefix.length);if(!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(body))throw failure();bytes=Buffer.from(body,'base64');
  }else bytes=Buffer.from(text,'utf8');
- try{if(!bytes.length||bytes.length>limit)throw failure();const parsed=JSON.parse(bytes.toString('utf8'));if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw failure();return bytes;}
+ try{if(!bytes.length||bytes.length>limit)throw failure();const parsed=JSON.parse(bytes.toString('utf8'));if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||(session==='unified'?parsed.unified!==true:parsed.unified===true))throw failure();return bytes;}
  catch{bytes.fill(0);throw failure();}
 }
 function put(home:string,relative:string,data:Buffer|string){const path=join(home,relative);mkdirSync(dirname(path),{recursive:true,mode:0o700});writeFileSync(path,data,{mode:0o600,flag:'wx'});}
@@ -52,7 +52,9 @@ export async function projectAntigravityLogin(home:string,signal:AbortSignal,opt
  if(setting!==undefined&&!['true','1','on','false','0','off'].includes(setting.toLowerCase()))throw failure();
  const marker=regular(join(source,'.gemini/antigravity-unified-session'),1024,true);
  const session:AntigravitySession=marker!==null&&!['false','0','off'].includes(setting?.toLowerCase()??'')?'unified':'legacy';
- const filename='antigravity-oauth-token'+(session==='unified'?'-unified':'');
+ // Pinned1.5.32 reads this same file for both keychain slots. The payload's
+ // unified flag identifies the account family; a suffixed file is ignored.
+ const filename='antigravity-oauth-token';
  // An explicit profile is file-only; never silently substitute the OS account.
  const fileOnly=options.fileOnly??!!process.env.GEMINI_AUTH_HOME;
  let raw:Buffer|null=null,token:Buffer|undefined;
@@ -60,7 +62,7 @@ export async function projectAntigravityLogin(home:string,signal:AbortSignal,opt
   if(!fileOnly)raw=await (options.readKeychain??readAntigravityKeychain)(session,signal);
   const credentialSource=raw!==null?'keychain':'file';
   if(raw===null)raw=regular(join(source,'.gemini/antigravity-cli',filename),limit);
-  if(!raw)throw failure();token=credential(raw);signal.throwIfAborted();
+  if(!raw)throw failure();token=credential(raw,session);signal.throwIfAborted();
   put(home,join('.gemini/antigravity-cli',filename),token);
   if(session==='unified'){
    put(home,'.gemini/antigravity-unified-session','');

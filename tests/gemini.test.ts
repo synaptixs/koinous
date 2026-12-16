@@ -38,3 +38,18 @@ test('pinned native CLI version/help start confined without authentication or in
  const root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-agy-startup-'))),installed=geminiInstallation(process.env.SYNQO_GEMINI_TEST_CLI);
  try{for(const args of [['--version'],['--help']]){const run=spawnSync('/usr/bin/sandbox-exec',['-p',geminiSandbox(root,installed.cli,12345),installed.cli,...args],{cwd:root,env:{HOME:root,TMPDIR:root,AGY_CLI_DISABLE_AUTO_UPDATE:'1'},encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']});assert.equal(run.status,0);const out=run.stdout+run.stderr;assert.match(out,args[0]==='--version'?/1\.5\.32/:/output-format/);}}finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('pinned native CLI actually reads projected credentials in both legacy and unified modes',{skip:!process.env.SYNQO_GEMINI_TEST_CLI},async()=>{
+ const {projectAntigravityLogin}=await import('../src/antigravity-auth.ts');const installed=geminiInstallation(process.env.SYNQO_GEMINI_TEST_CLI);
+ for(const session of ['legacy','unified'] as const){
+  const root=realpathSync(mkdtempSync(join(tmpdir(),'synqo-agy-native-file-'))),home=join(root,'home'),source=join(root,'source');
+  try{
+   for(const dir of [home,source])mkdirSync(dir,{mode:0o700});if(session==='unified'){mkdirSync(join(source,'.gemini'));writeFileSync(join(source,'.gemini/antigravity-unified-session'),'');}
+   // A deliberately invalid native token type proves the CLI parsed the projection.
+   // It cannot authenticate or make a provider request; no real credential is read.
+   await projectAntigravityLogin(home,new AbortController().signal,{sourceHome:source,fileOnly:false,readKeychain:async()=>Buffer.from(JSON.stringify({token:'SYNTHETIC_INVALID_NATIVE_TOKEN',unified:session==='unified'}))});
+   const result=spawnSync('/usr/bin/sandbox-exec',['-p',geminiSandbox(root,installed.cli),installed.cli,'login','--status'],{cwd:root,env:{HOME:home,TMPDIR:root,PATH:'/usr/bin:/bin',AGY_CLI_DISABLE_AUTO_UPDATE:'1',AGY_CLI_FORCE_FILE_TOKEN_STORAGE:'1',AGY_UNIFIED_LOGIN:session==='unified'?'true':'false',NO_BROWSER:'true',CI:'true'},encoding:'utf8',timeout:15000,maxBuffer:65536});
+   assert.equal(result.status,1);assert.match(result.stderr,/unmarshal/i);assert.doesNotMatch(result.stderr,/not signed in/i);
+  }finally{rmSync(root,{recursive:true,force:true});}
+ }
+});

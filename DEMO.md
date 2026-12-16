@@ -437,8 +437,10 @@ On macOS, the trusted Synqo parent reads exactly the active native keychain item
 service `gemini`, account `antigravity` (legacy) or `antigravity-unified` (unified).
 The pinned CLI's `.gemini/antigravity-unified-session` marker selects unified mode;
 `AGY_UNIFIED_LOGIN=false` explicitly selects legacy. This setting is forwarded only
-to Google setup and the app server. A missing active entry can use only its matching
-native token file; an inactive account is never substituted. Locked/inaccessible
+to Google setup and the app server. A missing active entry can use only the canonical
+`antigravity-oauth-token` file, whose `unified` metadata must match the selected
+account family; an inactive account is never substituted. The pinned1.5.32 CLI
+uses that same filename for both modes and ignores a suffixed `-unified` file. Locked/inaccessible
 keychains and corrupt credentials stop setup. OS keychain access permission may
 still be required; that is separate from signing in to Google again.
 
@@ -539,7 +541,11 @@ file and `credentialSession` reports legacy or unified, without exposing identit
 or token contents. Failure exits nonzero with `"authentication": "not-verified"`.
 
 The check uses the same credential projection and filesystem/helper sandbox as
-discussion execution, with **network entirely denied**. It runs the pinned native
+discussion execution. **Direct network remains denied**; its authenticated proxy
+allows only **oauth2.googleapis.com**, so the native CLI can refresh and verify
+OAuth credentials while Google model destinations remain blocked. Native TLS
+certificate verification uses the macOS trustd.agent service; it grants no general
+keychain access or helper execution. It runs the pinned native
 binary with **`login --status` only**, then removes the disposable credential and
 state after the owned process closes. It never installs tools, opens a browser,
 starts a server, creates an inference session or submits a prompt. Account identifiers
@@ -552,10 +558,13 @@ fall back to the OS account. Clear an obsolete Gemini CLI profile override to us
 the native Antigravity account. API keys are stripped. Authentication status does
 not certify token refresh, model entitlement, quota or response quality.
 
-For this PR revision, the real-account credential-transfer probe is **pending
-explicit approval**. Automatic approval review rejected reading the active OAuth
-credential into a disposable file; that probe did not run. Synthetic tests and
-native version/help checks passed, but they do not prove real-account acceptance.
+The authorized real check passed on Antigravity1.5.32 using the existing unified
+keychain login: authentication/isolation passed, discussionConnection connected,
+browserLoginStarted false and inferencePerformed false. No new Google sign-in or
+model call was made. No temporary profiles remained, and the original keychain
+metadata/native credential files stayed unchanged. This proves the scoped
+existing-login authentication path, including OAuth refresh; model entitlement and
+live discussion behavior remain unverified.
 
 Optional standalone Grok commands:
 
