@@ -43,9 +43,10 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
-### PR44 revision — reuse the existing Antigravity login (2026-12-16)
+### Follow-up to merged PR44 — reuse the existing Antigravity login (2026-12-16)
 
-This revision supersedes the separate private Google sign-in described in the
+PR44 was already merged at eb4499a before this follow-up began. This revision
+supersedes the separate private Google sign-in described in the
 initial migration record below. The wizard now reuses the active native account;
 there is no Google browser-login command or permanent Synqo Google credential
 profile. The trusted parent reads only service `gemini`, account `antigravity` or
@@ -69,7 +70,7 @@ approval review rejected the proposed real-account probe because transferring an
 OAuth credential from its keychain into a temporary file requires explicit user
 authorization. The rejected probe did not execute and was not retried indirectly.
 Native version/help checks and synthetic credential/isolation tests do not prove
-real authentication. Keep PR44 draft until the exact auth-only probe is approved
+real authentication. Keep the follow-up PR draft until the exact auth-only probe is approved
 and passes. No real model, browser login or discussion has been started.
 
 Before edits, PKG caller floors on856a56b were: cachedLogin1, runGemini3,
