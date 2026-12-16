@@ -108,6 +108,9 @@ blast answers were untruncated and caller counts are a floor. regression_gaps
 identified server/demo/start-real/secure-server entries, UI restoration/navigation/
 saved/follow-up paths, Grok run/preflight and guest.main; existing and new HTTP/UI/
 VM/guest regressions exercised the affected surfaces. No Spine code changed.
+Initial CodeQL flagged two test hostname array-membership assertions as URL
+substring sanitization. They now assert exact host-set equality; the repeated full
+gate passed. Production exact-host validation did not change.
 Overall roadmap65%, P6 offline80%; enterprise and live empirical gates deferred.
 
 
