@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {EventEmitter} from 'node:events';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -24,8 +25,8 @@ const signal=()=>new AbortController().signal;
 function environment(t:test.TestContext){const before={...process.env};t.after(()=>{for(const key of Object.keys(process.env))if(!(key in before))delete process.env[key];Object.assign(process.env,before);});delete process.env.KOINOUS_DISABLED_PROVIDERS;delete process.env.KOINOUS_PROVIDERS;process.env.KOINOUS_ENABLE_INFERENCE='0';process.env.GROK_BUILD_ENABLE_INFERENCE='0';}
 function directory(t:test.TestContext){const root=mkdtempSync(join(tmpdir(),'koinous-ollama-'));t.after(()=>rmSync(root,{recursive:true,force:true}));return root;}
 async function request(app:ReturnType<typeof createApplication>,path:string,method='GET',body?:unknown){
- const req=Object.assign(Readable.from(body===undefined?[]:[JSON.stringify(body)]),{url:path,method,headers:{}});
- let status=0,text='';const res={writeHead(code:number){status=code;return this;},write(chunk:string){text+=chunk;return true;},end(chunk?:unknown){if(chunk!==undefined)text+=String(chunk);return this;}};
+ const req=Object.assign(Readable.from(body===undefined?[]:[JSON.stringify(body)]),{url:path,method,headers:{host:'127.0.0.1:'+app.port,'x-synqo-model-catalog':'1'},socket:{remoteAddress:'127.0.0.1'}});
+ let status=0,text='';const res=Object.assign(new EventEmitter(),{writeHead(code:number){status=code;return this;},write(chunk:string){text+=chunk;return true;},end(chunk?:unknown){if(chunk!==undefined)text+=String(chunk);return this;}});
  await app.handler(req as unknown as IncomingMessage,res as unknown as ServerResponse);return {status,text,json:()=>JSON.parse(text)};
 }
 
@@ -33,10 +34,11 @@ test('Ollama endpoint accepts loopback origins only',()=>{
  for(const url of ['http://127.0.0.1:11434','http://localhost:1234','http://[::1]:11434'])assert.equal(ollamaEndpoint(url),url);
  for(const url of ['https://ollama.com','http://192.168.1.2','http://localhost.evil.invalid','http://user:secret@localhost','http://localhost/path','http://localhost/?key=x','http://localhost/#x'])assert.throws(()=>ollamaEndpoint(url));
 });
-test('model discovery uses remote metadata, handles aliases and never invokes inference',async()=>{
- const paths:string[]=[];const load:typeof fetch=async(url,options)=>{paths.push(String(url));assert.equal(options?.method,'GET');assert.equal(options?.redirect,'error');assert.equal(options?.body,undefined);return json({models:[{name:'ordinary-local',...metadata},{name:'name-ending-cloud',...metadata},{name:'alias-without-cloud-suffix',...remote},{name:'other-remote',remote_host:'https://untrusted.invalid',remote_model:'x'},{name:'bad model'},{name:'ordinary-local'}]});};
+test('model discovery keeps local aliases local and discovers cloud models without registration or inference',async()=>{
+ const paths:string[]=[];const rows=[{name:'ordinary-local',...metadata},{name:'name-ending-cloud',...metadata},{name:'alias-without-cloud-suffix',...remote},{name:'other-remote',remote_host:'https://untrusted.invalid',remote_model:'x'},{name:'bad model'},{name:'ordinary-local'}];
+ const load:typeof fetch=async(url,options)=>{paths.push(String(url));assert.equal(options?.redirect,'error');assert.equal(new Headers(options?.headers).has('authorization'),false);if(String(url).endsWith('/api/status'))return json({cloud:{disabled:false}});if(String(url).endsWith('/api/me')){assert.equal(options?.method,'POST');assert.equal(options.body,'{}');return json({name:'fixture-account',email:'PRIVATE_EMAIL'});}assert.equal(options?.method,'GET');return json({models:rows});};
  const local=await ollamaModels('ollama-local',load);assert.deepEqual(local.models,['name-ending-cloud','ordinary-local']);assert.equal(local.unsupported,2);
- const cloud=await ollamaModels('ollama-cloud',load);assert.deepEqual(cloud.models,['alias-without-cloud-suffix']);assert.equal(cloud.inferencePerformed,false);assert.ok(paths.every(p=>p.endsWith('/api/tags')));
+ const cloud=await ollamaModels('ollama-cloud',load,undefined,async url=>{assert.equal(url,'https://ollama.com/api/tags');return json({models:[{name:'native:tag',capabilities:['completion']}]});});assert.deepEqual(cloud.models,['alias-without-cloud-suffix','native:tag-cloud']);assert.equal(cloud.inferencePerformed,false);assert.ok('authentication' in cloud);assert.equal(cloud.authentication,'passed');assert.ok(paths.every(p=>['/api/tags','/api/status','/api/me'].some(path=>p.endsWith(path))));assert.doesNotMatch(JSON.stringify(cloud),/PRIVATE_EMAIL|fixture-account/);
 });
 test('discovery bounds output and honestly reports total and truncation',async()=>{
  const list=await ollamaModels('ollama-local',async()=>json({models:Array.from({length:205},(_,i)=>({name:`model-${i}`}))}));
@@ -100,12 +102,12 @@ test('Ollama slots support mixed providers and distinct same-provider models wit
 });
 test('model-list API is metadata-only with inference disabled; mock mode never contacts Ollama',async t=>{
  environment(t);let metadataCalls=0;
- const app=createApplication({mode:'real',outputDir:directory(t),ollamaFetch:async url=>{metadataCalls++;assert.ok(String(url).endsWith('/api/tags'));return json({models:[{name:'local:small'},{name:'alias',...remote}]});}});t.after(()=>app.shutdown());
+ const app=createApplication({mode:'real',outputDir:directory(t),ollamaFetch:async url=>{metadataCalls++;if(String(url).endsWith('/api/status'))return json({cloud:{disabled:false}});if(String(url).endsWith('/api/me'))return json({name:'fixture'});assert.ok(String(url).endsWith('/api/tags'));return json({models:[{name:'local:small'},{name:'alias',...remote}]});},ollamaCloudFetch:async()=>json({models:[{name:'discovered',capabilities:['completion']}]})});t.after(()=>app.shutdown());
  const health=(await request(app,'/api/health')).json();assert.equal(health.availableProviders.length,6);assert.equal(health.inferenceEnabled,false);assert.ok(health.availableParticipants.every((p:{modelDiscovery:boolean})=>p.modelDiscovery));
  const ollamaParticipants=health.availableParticipants.filter((p:{group:string})=>p.group==='ollama');assert.equal(ollamaParticipants.length,4);
  for(const participant of ollamaParticipants){assert.equal(participant.requiresInstalledModel,participant.provider==='ollama-local');}
- const result=await request(app,'/api/models?provider=ollama-cloud');assert.equal(result.status,200);assert.deepEqual(result.json().models,['alias']);assert.equal(metadataCalls,1);assert.equal(app.engine.sessions.size,0);
- process.env.KOINOUS_DISABLED_PROVIDERS='ollama-cloud';assert.equal((await request(app,'/api/models?provider=ollama-cloud')).status,400);assert.equal(metadataCalls,1);
+ const result=await request(app,'/api/models?provider=ollama-cloud');assert.equal(result.status,200);assert.deepEqual(result.json().models,['alias','discovered:cloud']);assert.equal(metadataCalls,3);assert.equal(app.engine.sessions.size,0);
+ process.env.KOINOUS_DISABLED_PROVIDERS='ollama-cloud';assert.equal((await request(app,'/api/models?provider=ollama-cloud')).status,400);assert.equal(metadataCalls,3);
  const mock=createApplication({mode:'mock',outputDir:directory(t),ollamaFetch:async()=>{throw Error('must never fetch');}});t.after(()=>mock.shutdown());
  assert.equal((await request(mock,'/api/models?provider=ollama-local')).json().source,'mock');assert.equal((await request(mock,'/api/models?provider=codex')).json().source,'mock');
 });

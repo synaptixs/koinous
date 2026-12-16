@@ -13,7 +13,7 @@ export function ollamaCloudSetup(){
  try{endpoint=ollamaEndpoint();}catch{/* Keep unrelated providers and saved views usable. */}
  // ollamaEndpoint accepts only literal loopback origins; quote IPv6 brackets too.
  const prefix=endpoint?`OLLAMA_HOST='${endpoint}' `:'';
- return {verifiedOn:'2026-11-05',scope:'Three setup examples; browse the full catalog for more models. Account access and quota are not verified.',catalogUrl:'https://ollama.com/search?c=cloud',docsUrl:'https://docs.ollama.com/cloud',endpoint,
+ return {verifiedOn:'2026-11-05',registrationRequired:false,discovery:'account-cloud-catalog',scope:'Load models reuses your existing Ollama login and reads the official cloud catalog. No model registration or prompt is required. Model access and quota are not verified.',catalogUrl:'https://ollama.com/search?c=cloud',docsUrl:'https://docs.ollama.com/cloud',endpoint,
   signInCommand:endpoint?prefix+'ollama signin':null,
   listCommand:endpoint?prefix+'ollama ls':null,
   examples:EXAMPLES.map(example=>({...example,registerCommand:endpoint?prefix+'ollama pull '+example.model:null})),

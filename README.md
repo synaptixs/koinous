@@ -146,8 +146,8 @@ your local Ollama app/API. Local models run on your machine; Cloud sends prompts
 Ollama Cloud using `ollama signin`, with no API key stored in synqo.
 See [Ollama's authentication guide](https://docs.ollama.com/api/authentication).
 
-1. Install/start [Ollama](https://ollama.com/download) and add the models you want
-   in Ollama first. For Cloud, sign in with `ollama signin`.
+1. Install/start [Ollama](https://ollama.com/download). Local models must be installed.
+   For Cloud, reuse your existing `ollama signin` login; no model registration is needed.
 2. For a mock walkthrough, use `npm run demo`; **Refresh models** returns labeled
    demo choices without contacting Ollama.
 3. For real Ollama-only discussions, install dependencies once with `npm ci`, then:
@@ -156,24 +156,21 @@ See [Ollama's authentication guide](https://docs.ollama.com/api/authentication).
    npm run start:real -- --enable-inference --ollama-only
    ```
 
-4. Open **http://127.0.0.1:3030**. Choose Local or Cloud as the provider in each
-   participating row, click **Refresh models**, then choose a registered model.
-   Local discussions can start only after an installed model is found; an unlisted local ID cannot
-   start a discussion.
-   Both rows can use Local or both can use Cloud, with different model IDs.
-   If Cloud has no registered models, the same **Cloud models** list offers three
-   **Set up** examples: GPT-OSS 20B, GPT-OSS 120B and Gemma 4. Choose one to see
-   model-specific `ollama signin` / `ollama pull` instructions, then **Refresh models**
-   to confirm registration. **Browse all cloud models** opens Ollama's full catalog.
-   Examples are setup choices; account access and quota remain unverified.
-   synqo displays the commands and never runs them for you.
+4. Open **http://127.0.0.1:3030**. Choose **Ollama Cloud**, click **Load models**,
+   then select an explicit model. Synqo confirms the daemon's active login and cloud
+   policy, then reads [Ollama's official cloud catalog](https://docs.ollama.com/cloud/models).
+   No manual registration, model pull or API key is required. Existing registered
+   cloud aliases remain available. **Refresh models** updates the catalog without
+   changing your choice. Two Cloud rows must use different model IDs.
+   **Ollama Local** continues to list installed models; an unlisted local ID cannot
+   start a discussion. These two locations remain separate.
 5. Choose the author and start the discussion when ready to use model resources.
    The normal Codex + Claude live launcher also exposes Ollama for mixed pairings.
    OpenAI-only mode keeps other providers disabled.
 
-Refresh lists only models registered with your daemon; it does not download models,
-check Cloud quota or send an inference prompt. synqo verifies Local/Cloud metadata
-before a chat. Use **Load reasoning choices** for model-reported effort/on/off controls;
+Discovery sends no inference prompt and does not download models, register cloud
+references or check quota. Synqo validates native Local/Cloud source selection and
+model metadata before a chat. A catalog entry does not prove execution entitlement. Use **Load reasoning choices** for model-reported effort/on/off controls;
 without a choice, Ollama uses its model default.
 Token counts and latency appear in the existing UI and exports; missing usage and
 USD remain unknown. No Ollama live acceptance run has been performed.

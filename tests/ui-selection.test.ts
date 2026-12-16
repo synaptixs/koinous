@@ -83,17 +83,16 @@ test('catalog labels remain literal and partial catalog coverage stays explicit'
  const ui=await setup(false,false,undefined,false,undefined,undefined,{},async()=>({ok:true,json:async()=>({models:['model-a'],labels:{'model-a':'<img src=x onerror=alert(1)>'},total:null,truncated:true,omitted:1,source:'codex-cli-catalog'})}),false);
  await ui.rows[0].refreshModels.onclick!();assert.ok(ui.rows[0].picker.textContent.includes('<img src=x'));assert.match(ui.rows[0].modelStatus.textContent,/total unknown.*truncated.*unsupported/);assert.equal(ui.rows[0].model.value,'');assert.ok(!ui.rows[0].picker.children.some(option=>option.tagName==='img'));
 });
-test('cloud examples display per-model registration help and require registry confirmation before dispatch',async()=>{
- let registered=false,metadataCalls=0;
- const ui=await setup(false,false,undefined,false,undefined,undefined,cloudOnlyHealth,async()=>{metadataCalls++;return {ok:true,json:async()=>({models:registered?setupGuidance.examples.map(example=>example.model):[],total:registered?2:0,source:'local-ollama-registry'})};});
- assert.equal(metadataCalls,0);assert.equal(ui.rows[0].picker.children.length,3);
+test('cloud catalogs load on demand with no registration commands, automatic choice or discussion dispatch',async()=>{
+ let metadataCalls=0;
+ const ui=await setup(false,false,undefined,false,undefined,undefined,cloudOnlyHealth,async()=>{metadataCalls++;return {ok:true,json:async()=>({models:['account:a-cloud','account:b-cloud'],labels:{},total:2,source:'ollama-cloud-catalog',authentication:'passed'})};});
+ assert.equal(metadataCalls,0);assert.equal(ui.rows[0].picker.children.length,1);assert.equal(ui.rows[0].refreshModels.textContent,'Load models');
+ await ui.rows[0].refreshModels.onclick!();assert.equal(metadataCalls,1);
  for(const [i,row] of ui.rows.entries()){
-  row.picker.value=setupGuidance.examples[i].model;row.picker.onchange!();assert.equal(row.model.value,setupGuidance.examples[i].model);assert.equal(row.commands.hidden,false);assert.ok(row.commands.textContent.includes(setupGuidance.examples[i].registerCommand));assert.doesNotMatch(row.commands.textContent,/ollama run|api\/chat|api\/generate/);
+  assert.equal(row.model.value,'');assert.equal(row.picker.children.length,3);assert.equal(row.commands.hidden,true);assert.equal(row.commands.textContent,'');assert.match(row.cloudHint.textContent,/No manual model registration/);assert.match(row.modelStatus.textContent,/2 of 2 models/);assert.match(row.modelStatus.textContent,/Existing account login confirmed/);assert.doesNotMatch(row.modelStatus.textContent,/Demo models/);
+  row.picker.value=i?'account:b-cloud':'account:a-cloud';row.picker.onchange!();
  }
- assert.equal(ui.elements.run.disabled,true);await ui.elements.run.onclick!();assert.equal(ui.requests.length,0);assert.equal(metadataCalls,0);
- await ui.rows[0].refreshModels.onclick!();assert.match(ui.rows[0].modelStatus.textContent,/No cloud models registered/);assert.equal(ui.elements.run.disabled,true);
- registered=true;await ui.rows[0].refreshModels.onclick!();assert.ok(ui.rows.every(row=>/registered on the configured daemon/.test(row.cloudHint.textContent)));assert.equal(ui.elements.run.disabled,false);
- await ui.elements.run.onclick!();assert.deepEqual(ui.requests[0].selection,{providers:['ollama-cloud','ollama-cloud-2'],models:{'ollama-cloud':'starter:a-cloud','ollama-cloud-2':'starter:b-cloud'}});assert.ok(ui.rows.every(row=>row.picker.disabled));
+ assert.equal(ui.elements.run.disabled,false);assert.equal(ui.requests.length,0);assert.equal(ui.streams.length,0);
 });
 test('cloud setup stays visible after registry failure; local and other providers hide it',async()=>{
  const ui=await setup(false,false,undefined,false,undefined,undefined,{...mixedHealth,ollamaCloudSetup:setupGuidance},async()=>({ok:false,json:async()=>({error:'Start Ollama and refresh.'})}));
@@ -228,7 +227,7 @@ test('Ollama UI explicitly refreshes metadata, selects models and records defaul
  const metadataRequests:string[]=[];
  const f=await setup(false,false,undefined,false,undefined,undefined,ollamaHealth,async url=>{metadataRequests.push(url);return {ok:true,json:async()=>({models:['registered-model'],total:1,source:'mock',truncated:false,unsupported:0})};});
  assert.equal(metadataRequests.length,0);assert.equal(f.elements.run.disabled,true);
- for(const row of f.rows){await row.refreshModels.onclick!();row.picker.value='registered-model';row.picker.onchange!();assert.match(row.modelStatus.textContent,/1 of 1 registered models/);}
+ for(const row of f.rows){await row.refreshModels.onclick!();assert.match(row.modelStatus.textContent,/^Demo models\./);assert.doesNotMatch(row.modelStatus.textContent,/Existing account login confirmed|Ollama Cloud catalog/);row.picker.value='registered-model';row.picker.onchange!();assert.match(row.modelStatus.textContent,row.provider.value==='ollama-cloud'?/1 of 1 models/:/1 of 1 registered models/);}
  assert.deepEqual(metadataRequests,['/api/models?provider=ollama-local','/api/models?provider=ollama-cloud']);
  f.elements.workflowMode.value='targeted';f.elements.workflowMode.onchange!();assert.match(f.elements.workflowSteps.textContent,/model default effort/);assert.doesNotMatch(f.elements.workflowSteps.textContent,/low effort|medium effort/);assert.equal(f.elements.run.disabled,false);
  await f.elements.run.onclick!();assert.equal(f.requests.length,1);assert.deepEqual(f.requests[0].selection,{providers:['ollama-local','ollama-cloud'],models:{'ollama-local':'registered-model','ollama-cloud':'registered-model'}});
@@ -762,4 +761,8 @@ test('an account catalog still blocks Start after switching its participant prov
  const extra={id:'grok',provider:'grok',label:'Grok Build',defaultModel:''};const health={...mixedHealth,availableParticipants:[...mixedHealth.availableParticipants,extra]};let finish!:(value:{ok:boolean;json:()=>Promise<any>})=>void;
  const ui=await setup(false,false,undefined,false,undefined,undefined,health,async()=>new Promise(resolve=>finish=resolve)),row=ui.rows[0];ui.elements.workflowMode.value='discussion';ui.elements.workflowMode.onchange!();row.provider.value='grok';row.provider.onchange!();const loading=row.refreshModels.onclick!();row.provider.value='codex';row.provider.onchange!();row.model.value='explicit-new-model';row.model.oninput!();assert.equal(ui.elements.run.disabled,true);await ui.elements.run.onclick!();assert.equal(ui.requests.length,0);
  finish({ok:true,json:async()=>({models:['grok-account'],labels:{},total:1,source:'grok-account-catalog'})});await loading;assert.equal(row.model.value,'explicit-new-model');assert.equal(ui.elements.run.disabled,false);assert.equal(ui.requests.length,0);
+});
+
+test('pending Ollama Cloud account discovery blocks Start after switching providers and preserves the new explicit model',async()=>{
+ let finish!:(value:{ok:boolean;json:()=>Promise<any>})=>void;const ui=await setup(false,false,undefined,false,undefined,undefined,mixedHealth,async()=>new Promise(resolve=>finish=resolve)),row=ui.rows[0];row.provider.value='ollama-cloud';row.provider.onchange!();const pending=row.refreshModels.onclick!();row.provider.value='codex';row.provider.onchange!();row.model.value='new-explicit';row.model.oninput!();assert.equal(ui.elements.run.disabled,true);await ui.elements.run.onclick!();assert.equal(ui.requests.length,0);finish({ok:true,json:async()=>({models:['provider:cloud'],labels:{},total:1,source:'ollama-cloud-catalog',authentication:'passed'})});await pending;assert.equal(row.model.value,'new-explicit');assert.equal(ui.elements.run.disabled,false);assert.equal(ui.requests.length,0);
 });

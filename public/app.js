@@ -187,7 +187,7 @@ function refresh(preferredAuthor) {
   const chosen = selection();
   const invalidModel = Object.values(chosen.models).some(value => value.length > 128 || (value && !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(value)));
   const selected=rows.filter(row=>row.id);
-  const pendingEffort=[...modelQueries.keys()].some(provider=>['grok','gemini'].includes(provider))||selected.some(row=>modelQueries.has(row.provider)||reasoningQueries.has(row.provider+'\n'+row.model.value.trim()));
+  const pendingEffort=[...modelQueries.keys()].some(provider=>['grok','gemini','ollama-cloud'].includes(provider))||selected.some(row=>modelQueries.has(row.provider)||reasoningQueries.has(row.provider+'\n'+row.model.value.trim()));
   const duplicateModel=selected.some(row=>selected.some(other=>other!==row&&other.provider===row.provider&&(!(row.model.value.trim())||!(other.model.value.trim())||(row.model.value.trim())===(other.model.value.trim()))));
   const targeted=$('workflowMode').value==='targeted';
   const previousAuthor=typeof preferredAuthor==='string'?preferredAuthor:$('author').value;
@@ -197,11 +197,10 @@ function refresh(preferredAuthor) {
   renderWorkflowFlow();
   const missingModel=selected.some(row=>!row.model.value.trim());
   const unavailableLocal=selected.some(row=>row.requiresInstalledModel&&!row.availableModels.includes(row.model.value.trim()));
-  const pendingCloudSetup=selected.some(row=>row.provider==='ollama-cloud'&&cloudSetup?.examples.some(example=>example.model===row.model.value.trim())&&!row.availableModels.includes(row.model.value.trim()));
   const unavailableResearch=['web','both'].includes($('researchMode').value)&&!webSearchAvailable;
   const unavailableParticipant=rows.some(row=>!row.id||!participantOptions.some(option=>option.id===row.id));
   const researchEnabled=['wikipedia','web','both'].includes($('researchMode').value),badQuery=researchEnabled&&(!$('researchQuery').value.trim()||$('researchQuery').value.length>300),missingIdea=!$('question').value.trim(),longContext=$('context').value.length>6000;
-  const error = globalThis.synqoProviderAuth?.pending() ? 'Gemini connection check running. Wait or cancel the check before starting.' : !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>['grok','gemini'].includes(row.provider)))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>5 ? 'Choose at most five participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : pendingCloudSetup ? 'Register the selected cloud setup example in Ollama, then Refresh models to confirm it.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
+  const error = globalThis.synqoProviderAuth?.pending() ? 'Gemini connection check running. Wait or cancel the check before starting.' : !ready ? 'Provider configuration unavailable.' : unavailableParticipant ? 'Choose an available provider for every participant.' : targeted&&(rows.length!==2||selected.some(row=>['grok','gemini'].includes(row.provider)))?'Targeted review requires exactly two OpenAI, Claude or Ollama participants.': chosen.providers.length < 2 ? 'Choose at least two participants.' : chosen.providers.length>5 ? 'Choose at most five participants.' : unavailableResearch ? 'Web search is not configured on this server. Choose Wikipedia or no research.' : unavailableLocal ? 'Refresh installed models and choose a model available on this machine.' : missingModel ? 'Choose a model for every participant.' : duplicateModel ? 'For the same provider, enter two different model IDs available to your account.' : invalidModel ? 'Enter a valid model ID (up to 128 characters).' : badQuery?'Enter public search keywords (1–300 characters).':missingIdea?'Describe your idea before starting.':(!busy?globalThis.synqoKnowledge?.error():'')||'';
   $('selectionError').textContent = error || (!inferenceEnabled ? 'Inference is disabled. Saved discussions can still be reviewed.' : '');
   $('run').disabled = busy || historyLoading || feedbackPending || pendingEffort || reviewingSaved || workspaceView!=='new' || !!error || longContext || invalidEffort || !inferenceEnabled;
   if(pendingEffort)$('selectionError').textContent='Loading model or reasoning choices. Wait before starting.';
@@ -234,10 +233,10 @@ function refresh(preferredAuthor) {
     row.model.setAttribute('aria-label','Participant '+number+' model ID');
     row.modelPicker.setAttribute('aria-label','Participant '+number+(row.provider==='ollama-cloud'?' cloud models':row.provider==='ollama-local'?' registered models':' model'));
     row.role.textContent=targeted?(row.id===$('author').value?'Draft author':'Reviewer'):'Full discussion';
-    row.providerSelect.disabled=busy;row.model.disabled=busy||!row.id;row.modelPicker.disabled=busy||!row.id||(row.provider==='ollama-cloud'&&cloudSetup&&!cloudSetup.endpoint)||(!row.availableModels.length&&!row.model.value.trim()&&!(row.provider==='ollama-cloud'&&cloudSetup?.examples.length));
+    row.providerSelect.disabled=busy;row.model.disabled=busy||!row.id;row.modelPicker.disabled=busy||!row.id||(row.provider==='ollama-cloud'&&cloudSetup&&!cloudSetup.endpoint)||(!row.availableModels.length&&!row.model.value.trim());
     row.refreshModels.disabled=busy||!row.id||modelQueries.has(row.provider);
     row.model.hidden=!row.customMode;row.modelLabel.hidden=!row.customMode;row.customButton.disabled=busy||!row.id;
-    row.refreshModels.textContent=!row.provider.startsWith('ollama-')&&!modelLists.has(row.provider)?'Load models':'Refresh models';
+    row.refreshModels.textContent=row.provider!=='ollama-local'&&!modelLists.has(row.provider)?'Load models':'Refresh models';
     row.refreshModels.setAttribute('aria-label',row.refreshModels.textContent+' for participant '+number);
     row.modelPicker.value=row.model.value.trim();
     const modelId=row.model.value.trim();
@@ -439,16 +438,12 @@ function participantLabel(row) {
 }
 function renderCloudSetup(row) {
   row.cloudHelp.hidden=row.provider!=='ollama-cloud';
-  const example=cloudSetup?.examples.find(item=>item.model===row.model.value.trim());
-  row.modelPageLink.hidden=!example;row.modelPageLink.href=example?.url||'';
-  row.commands.hidden=!example||!cloudSetup?.endpoint;
-  row.commands.textContent=example&&cloudSetup?.endpoint?[cloudSetup.signInCommand,example.registerCommand,cloudSetup.listCommand].join('\n'):'';
-  row.cloudHint.textContent=!cloudSetup?'Browse Ollama’s cloud catalog and register a cloud model in your local Ollama app, then Refresh models.':!cloudSetup.endpoint?'The configured Ollama endpoint is invalid. Fix KOINOUS_OLLAMA_URL before using these setup instructions.':example?(row.availableModels.includes(example.model)?'This model is registered on the configured daemon. Account access and quota are not verified.':'Run these commands in your terminal: sign in if needed, register the cloud reference, then return here and Refresh models. Selecting an example sends no prompt.'):'Choose a “Set up” model from the Cloud models list to see its registration commands. '+(cloudSetup.scope||'Setup examples are separate from registered models.')+(cloudSetup.verifiedOn?' Examples checked '+cloudSetup.verifiedOn+'.':'');
+  row.modelPageLink.hidden=true;row.commands.hidden=true;row.commands.textContent='';
+  row.cloudHint.textContent=cloudSetup&&!cloudSetup.endpoint?'The configured Ollama endpoint is invalid. Fix KOINOUS_OLLAMA_URL before loading cloud models.':'Keep Ollama running and signed in. Load models reads the official cloud catalog using your existing account connection. No manual model registration or download is needed. Model access and quota are not verified.';
 }
 function populateModelPicker(row) {
   row.modelPicker.replaceChildren();const placeholder=viewNode('option',row.provider==='ollama-cloud'?'Choose a cloud model':'Choose a model');placeholder.value='';row.modelPicker.append(placeholder);
-  for(const id of row.availableModels){const label=row.modelLabels?.[id];const option=viewNode('option',(row.provider==='ollama-cloud'?'Registered · ':'')+(label&&label!==id?label+' · '+id:id));option.value=id;row.modelPicker.append(option);}
-  if(row.provider==='ollama-cloud')for(const example of cloudSetup?.examples||[])if(!row.availableModels.includes(example.model)){const option=viewNode('option','Set up · '+example.label+' · '+example.model);option.value=example.model;row.modelPicker.append(option);}
+  for(const id of row.availableModels){const label=row.modelLabels?.[id];const option=viewNode('option',(row.provider==='ollama-cloud'?'Cloud · ':'')+(label&&label!==id?label+' · '+id:id));option.value=id;row.modelPicker.append(option);}
   const custom=row.model.value.trim();if(custom&&![...row.modelPicker.children].some(option=>option.value===custom)){const option=viewNode('option','Custom / saved · '+custom);option.value=custom;row.modelPicker.append(option);}
   row.modelPicker.value=row.model.value;
 }
@@ -459,7 +454,7 @@ function showModelChoices(provider,data) {
     row.availableModels=[...data.models];
     row.modelLabels=data.labels||{};
     populateModelPicker(row);
-    row.modelStatus.textContent=provider.startsWith('ollama-')?(data.source==='mock'?'Demo models. ':'')+data.models.length+' of '+data.total+' registered models'+(data.truncated?' (list truncated)':'')+'. '+(data.unsupported?data.unsupported+' unsupported entries omitted. ':'')+(row.requiresInstalledModel&&!data.models.length?'No local models installed; choose another provider or refresh after installing one. ':provider==='ollama-cloud'&&!data.models.length?'No cloud models registered on this daemon. Use the setup help below. ':'')+'No inference requested.':(data.source==='mock'?'Mock catalog. ':data.source==='antigravity-account-catalog'?'Antigravity account catalog. ':data.source==='grok-account-catalog'?'Grok account catalog. ':'Provider catalog. ')+data.models.length+(data.total===null?' entries shown; total unknown':' of '+data.total+' entries shown')+(data.truncated?' (list truncated)':'')+'. '+(data.omitted?data.omitted+' unsupported entries omitted. ':'')+'Account access is not verified. No inference requested.';
+    row.modelStatus.textContent=provider==='ollama-cloud'?(data.source==='mock'?'Demo models. ':'Ollama Cloud catalog. ')+data.models.length+' of '+data.total+' models'+(data.truncated?' (list truncated)':'')+'. '+(data.unsupported?data.unsupported+' unsupported entries omitted. ':'')+(data.authentication==='passed'?'Existing account login confirmed. ':'')+'Model access and quota are unverified. No inference requested.':provider==='ollama-local'?(data.source==='mock'?'Demo models. ':'')+data.models.length+' of '+data.total+' registered models'+(data.truncated?' (list truncated)':'')+'. '+(data.unsupported?data.unsupported+' unsupported entries omitted. ':'')+(row.requiresInstalledModel&&!data.models.length?'No local models installed; choose another provider or refresh after installing one. ':'')+'No inference requested.':(data.source==='mock'?'Mock catalog. ':data.source==='antigravity-account-catalog'?'Antigravity account catalog. ':data.source==='grok-account-catalog'?'Grok account catalog. ':'Provider catalog. ')+data.models.length+(data.total===null?' entries shown; total unknown':' of '+data.total+' entries shown')+(data.truncated?' (list truncated)':'')+'. '+(data.omitted?data.omitted+' unsupported entries omitted. ':'')+'Account access is not verified. No inference requested.';
   }
 }
 function configureParticipant(row,capability,modelValue) {
@@ -486,13 +481,13 @@ function addParticipant(capability,modelValue) {
   const refreshModels=viewNode('button','Refresh models','secondary');refreshModels.type='button';
   const modelStatus=viewNode('small','No model list requested.','model-status'),modelError=viewNode('small','','model-error');modelStatus.setAttribute('role','status');modelError.id='participant-error-'+key;modelStatus.id='participant-status-'+key;modelPicker.setAttribute('aria-describedby',modelStatus.id+' '+modelError.id);providerSelect.setAttribute('aria-describedby',modelError.id);
   discovery.append(pickerLabel,modelPicker,refreshModels,modelStatus);
-  const cloudHelp=viewNode('details',undefined,'ollama-cloud-help'),helpTitle=viewNode('summary','Find and register a cloud model');
+  const cloudHelp=viewNode('details',undefined,'ollama-cloud-help'),helpTitle=viewNode('summary','Ollama Cloud account and model discovery');
   const cloudHint=viewNode('p'),commands=viewNode('pre',undefined,'ollama-setup-commands');
   const catalogLink=viewNode('a','Browse all cloud models');catalogLink.href=cloudSetup?.catalogUrl||'https://ollama.com/search?c=cloud';catalogLink.target='_blank';catalogLink.rel='noopener noreferrer';
   const docsLink=viewNode('a','Ollama setup guide');docsLink.href=cloudSetup?.docsUrl||'https://docs.ollama.com/cloud';docsLink.target='_blank';docsLink.rel='noopener noreferrer';
   const modelPageLink=viewNode('a','Selected model details');modelPageLink.target='_blank';modelPageLink.rel='noopener noreferrer';
   const links=viewNode('div',undefined,'ollama-setup-links');links.append(catalogLink,modelPageLink,docsLink);
-  cloudHelp.append(helpTitle,cloudHint,commands,viewNode('small','Keep Ollama running. Commands target the same daemon as synqo. Cloud models run remotely; registration does not start a conversation.'),links);discovery.append(cloudHelp);
+  cloudHelp.append(helpTitle,cloudHint,commands,viewNode('small','Cloud models run remotely through your signed-in local Ollama daemon. Loading the catalog sends no model prompt.'),links);discovery.append(cloudHelp);
   const customButton=viewNode('button','Enter a custom model ID','secondary');customButton.type='button';
   const reasoning=viewNode('div',undefined,'reasoning-control'),effortLabel=viewNode('label','Reasoning effort'),effortSelect=viewNode('select'),loadReasoning=viewNode('button','Load reasoning choices','secondary'),effortStatus=viewNode('small'),effortError=viewNode('small','','model-error');
   effortSelect.id='participant-effort-'+key;effortLabel.htmlFor=effortSelect.id;effortSelect.setAttribute('aria-label','Participant '+(rows.length+1)+' reasoning effort');effortStatus.id='participant-effort-status-'+key;effortError.id='participant-effort-error-'+key;effortSelect.setAttribute('aria-describedby',effortStatus.id+' '+effortError.id);effortStatus.setAttribute('role','status');loadReasoning.type='button';reasoning.append(effortLabel,effortSelect,loadReasoning,effortStatus,effortError);
@@ -502,7 +497,7 @@ function addParticipant(capability,modelValue) {
     const provider=row.provider,model=row.model.value.trim(),key=provider+'\n'+model;
     if(busy||!provider.startsWith('ollama-')||!model||reasoningQueries.has(key))return;
     const query={};reasoningQueries.set(key,query);refresh();row.effortStatus.textContent='Reading model reasoning metadata…';
-    try{const response=await fetch('/api/models?provider='+encodeURIComponent(provider)+'&model='+encodeURIComponent(model)),data=await response.json();if(!response.ok)throw Error(data.error||'Reasoning metadata unavailable.');if(!Array.isArray(data.values)||data.values.length>32)throw Error('Invalid reasoning metadata.');reasoningLists.set(key,{values:data.values.filter(value=>typeof value==='boolean'||typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(value))});}
+    try{const response=await fetch('/api/models?provider='+encodeURIComponent(provider)+'&model='+encodeURIComponent(model),{headers:{'X-Synqo-Model-Catalog':'1'}}),data=await response.json();if(!response.ok)throw Error(data.error||'Reasoning metadata unavailable.');if(!Array.isArray(data.values)||data.values.length>32)throw Error('Invalid reasoning metadata.');reasoningLists.set(key,{values:data.values.filter(value=>typeof value==='boolean'||typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(value))});}
     catch(error){reasoningLists.set(key,{values:[],error:error.message});}
     finally{if(reasoningQueries.get(key)===query)reasoningQueries.delete(key);refresh();}
   };
@@ -520,7 +515,7 @@ function addParticipant(capability,modelValue) {
   refreshModels.onclick=async()=>{
     const provider=row.provider;
     if(busy||!row.id||modelQueries.has(provider))return;
-    const query={};modelQueries.set(provider,query);for(const other of rows.filter(r=>r.provider===provider))other.modelStatus.className='model-status';refresh();modelStatus.textContent=provider==='grok'?'Loading account models in the isolated Grok runtime… This can take a few minutes. No prompt is sent.':provider==='gemini'?'Loading models from your existing Antigravity login… No prompt is sent.':'Reading provider model metadata…';
+    const query={};modelQueries.set(provider,query);for(const other of rows.filter(r=>r.provider===provider))other.modelStatus.className='model-status';refresh();modelStatus.textContent=provider==='ollama-cloud'?'Loading cloud models through your existing Ollama account connection… No prompt is sent.':provider==='grok'?'Loading account models in the isolated Grok runtime… This can take a few minutes. No prompt is sent.':provider==='gemini'?'Loading models from your existing Antigravity login… No prompt is sent.':'Reading provider model metadata…';
     try{
       const response=await fetch('/api/models?provider='+encodeURIComponent(provider),{headers:{'X-Synqo-Model-Catalog':'1'}}),data=await response.json();
       if(!response.ok)throw Error(data.error||'Model list unavailable.');
