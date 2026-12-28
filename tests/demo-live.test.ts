@@ -10,7 +10,7 @@ const ok={code:0,stdout:'',stderr:''};
 const isStatus=(c:DemoCommand)=>c.args.includes('status');
 const isLogin=(c:DemoCommand)=>!isStatus(c)&&(c.args.includes('login'));
 const isServer=(c:DemoCommand)=>c.args.includes('scripts/start-real.ts');
-const opts={npmPath:'/path with spaces/npm-cli.js',nodeVersion:'22.16.0',log:()=>{}};
+const opts={configuredProviders:()=>({grok:false,gemini:false}),npmPath:'/path with spaces/npm-cli.js',nodeVersion:'22.16.0',log:()=>{}};
 test('one command installs pinned deps then delegates account checks to guarded startup without login',async()=>{
  const calls:DemoCommand[]=[];await demoLive([],{...opts,run:async c=>{calls.push(c);return ok;}});
  assert.equal(calls.length,2);assert.equal(calls[0].file,process.execPath);assert.deepEqual(calls[0].args,[opts.npmPath,'ci','--include=dev','--include=optional']);
@@ -83,11 +83,19 @@ test('OpenAI-only launch passes its restriction to guarded startup without forci
 
 test('CLI entry points provide offline help or reject missing inference opt-in',async()=>{
  for(const [script,args,code,pattern] of [
-  ['demo-live.ts',['--help'],0,/skips unavailable providers/],
+  ['demo-live.ts',['--help'],0,/reuses configured Grok/ ],
   ['setup.ts',[],0,/no automatic browser login/],
   ['start-real.ts',[],1,/Real discussions are disabled/],
  ] as const){
   const result=await runDemoCommand({file:process.execPath,args:['--experimental-strip-types',fileURLToPath(new URL('../scripts/'+script,import.meta.url)),...args],capture:true,timeoutMs:5000},new AbortController().signal);
   assert.equal(result.code,code);assert.match(result.stdout+result.stderr,pattern);
  }
+});
+
+
+test('plain noninteractive startup keeps configured Grok and Google available without forcing a reconnect',async()=>{
+ const calls:DemoCommand[]=[];await demoLive([],{...opts,interactive:false,configuredProviders:()=>({grok:true,gemini:true}),run:async c=>{calls.push(c);return ok;}});
+ assert.equal(calls.length,3);assert.deepEqual(calls[1].args,['--experimental-strip-types','scripts/grok-personal-setup.ts','reuse']);
+ assert.deepEqual(calls[2].args,['--experimental-strip-types','scripts/start-real.ts','--enable-inference','--with-grok','--with-gemini']);
+ assert.ok(calls.every(c=>!c.args.includes('check')&&!c.args.includes('connect')&&!c.args.includes('login')));
 });

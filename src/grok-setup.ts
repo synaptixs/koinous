@@ -80,6 +80,14 @@ export const runGrokLogin:GrokLoginRunner=async(command,signal)=>{
 export async function personalGrokSetup(action:string,signal:AbortSignal,options:{env?:NodeJS.ProcessEnv;login?:GrokLoginRunner;command?:typeof grokLoginCommand;check?:()=>Promise<void>;install?:(base:string,signal:AbortSignal)=>Promise<unknown>;log?:(message:string)=>void}={}){
  const source=options.env??process.env,env=personalGrokEnvironment(source);signal.throwIfAborted();
  if(action==='status')return grokSetupStatus(env);
+ if(action==='reuse'){
+  const status=grokSetupStatus(env);
+  if(status.configured&&status.credentialPresent){
+   options.log?.('Reusing the configured Grok private profile. Authentication and model access are unverified; use --grok-check for an explicit authentication-only check. No VM or prompt started.');
+   return {...status,reused:true,browserLoginStarted:false};
+  }
+  return personalGrokSetup('connect',signal,options);
+ }
  if(action==='connect'){
   // Advanced operator overrides remain explicit. Default setup owns every artifact.
   const override=['GROK_BUILD_PODMAN','GROK_BUILD_LINUX_BINARY','GROK_BUILD_VM_IMAGE','GROK_BUILD_VM_IMAGE_SHA256'].some(k=>source[k]!==undefined);
@@ -99,5 +107,5 @@ export async function personalGrokSetup(action:string,signal:AbortSignal,options
   if(options.check)await options.check();else await authenticationPreflight(new GrokVMLifecycle(vmConfig(env)),signal,undefined,authenticationOnlySpawn([]));
   signal.throwIfAborted();return {authentication:'passed',inferencePerformed:false,next:'npm run demo:live -- --with-grok'};
  }
- throw Error('Choose Grok status, login or check.');
+ throw Error('Choose Grok status, login, check, connect or reuse.');
 }

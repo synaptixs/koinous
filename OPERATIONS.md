@@ -40,7 +40,23 @@ account onboarding. Users choose OpenAI/Claude/Grok/Gemini, connect their own
 accounts and then open the app to enter an idea. Only Start discussion sends prompts.
 Confirmed native accounts can be reused or explicitly reconnected. No API-key
 fallback is available. `--connect` explicitly requests the wizard; noninteractive
-startup retains independent native status checks and skips unavailable accounts.
+startup retains independent native status checks and also exposes configured Grok
+and pinned Antigravity transports. Their presence is configuration readiness, not
+verified authentication or model entitlement. Google settings use the same bounded,
+whitelisted local `.env` loading as Grok/knowledge; credentials and inference flags
+are never loaded from that file into setup children.
+
+Ordinary startup reuses an existing private Grok profile/runtime without a new VM
+authentication preflight. Incomplete selected Grok setup still performs first-time
+installation/login/check. `--grok-connect` explicitly retains the complete connection
+flow; `--grok-check` retains isolated authentication-only verification and its existing
+deadline. Every actual Grok metadata/model operation still uses the original pinned
+artifacts, disposable VM, sandbox and cleanup gates. No timeout is raised or error
+reclassified as authenticated. Guided account selection also leaves Ollama Local and
+Cloud available for explicit selection in the app. Noninteractive Grok+Gemini or Gemini-only
+startup does not require an OpenAI/Claude account; unavailable native accounts stay
+disabled. Google discovery resolves its CLI within the supplied home, with explicit
+CLI overrides taking precedence.
 
 For Grok on macOS Apple Silicon, Synqo automatically acquires pinned official tools
 and a checksum-pinned machine image in private per-user storage, then uses its
