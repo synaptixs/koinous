@@ -56,10 +56,10 @@ test('invalid selection, cancellation and failed login stop without silently sub
  controller.abort();await assert.rejects(connectAccounts(controller.signal,{ask:async()=> 'gemini',gemini:async()=>{calls++;},log:()=>{}}),/abort/i);assert.equal(calls,0);
  await assert.rejects(connectAccounts(new AbortController().signal,{ask:async question=>question.startsWith('Connect these')?'y':'openai,grok',auth:async()=>({...ok,code:1}),grok:async()=>{calls++;},log:()=>{}}),/not confirmed/);assert.equal(calls,0);
 });
-test('plain interactive demo enters guided setup; explicit Grok launch connects its runtime before server startup',async()=>{
+test('plain interactive demo retains guided setup; explicit Grok launch reuses configured runtime before server startup',async()=>{
  const calls:DemoCommand[]=[],options={interactive:true,npmPath:'/fixture/npm',nodeVersion:'22.16.0',log:()=>{},run:async(c:DemoCommand)=>{calls.push(c);return ok;}};
  await demoLive([],options);assert.ok(calls.at(-1)?.args.includes('--connect'));assert.equal(calls.length,2);
- calls.length=0;await demoLive(['--with-grok'],options);assert.equal(calls.length,3);assert.deepEqual(calls[1].args,['--experimental-strip-types','scripts/grok-personal-setup.ts','connect']);assert.equal(calls[1].purpose,'grok-setup');assert.equal(calls[2].purpose,'server');
+ calls.length=0;await demoLive(['--with-grok'],options);assert.equal(calls.length,3);assert.deepEqual(calls[1].args,['--experimental-strip-types','scripts/grok-personal-setup.ts','reuse']);assert.equal(calls[1].purpose,'grok-setup');assert.equal(calls[2].purpose,'server');
 });
 test('Grok connection derives each OS user runtime and installs before login/check with no manual settings',async t=>{
  const home=mkdtempSync(join(tmpdir(),'synqo-new-user-'));t.after(()=>rmSync(home,{recursive:true,force:true}));const events:string[]=[];
@@ -76,7 +76,7 @@ test('Gemini-only guided startup needs no OpenAI or Claude account and opens no 
  const cli=join(root,'agy-fixture');writeFileSync(cli,'fixture');
  let nativeChecks=0;const app=await preparePersonalDiscussion(['--enable-inference','--connect'],async()=>{nativeChecks++;throw Error('unselected');},()=>{},{connect:async()=>{assert.equal(process.env.KOINOUS_ENABLE_INFERENCE,'0');return ['gemini'];},installation:()=>({cli,root})});t.after(()=>app.shutdown());
  let payload='';await app.handler({method:'GET',url:'/api/health',headers:{}} as IncomingMessage,{writeHead(){},end(body:string){payload=body;}} as unknown as ServerResponse);
- assert.equal(nativeChecks,0);assert.deepEqual(JSON.parse(payload).agents,['gemini','gemini-2']);assert.equal(app.engine.sessions.size,0);assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'0');
+ assert.equal(nativeChecks,0);assert.deepEqual(JSON.parse(payload).agents,['gemini','gemini-2']);assert.ok(JSON.parse(payload).availableProviders.some((p:{id:string})=>p.id==='ollama-cloud'));assert.equal(app.engine.sessions.size,0);assert.equal(process.env.GROK_BUILD_ENABLE_INFERENCE,'0');
 });
 test('Google connector reuses the existing account with one isolated check and no sign-in prompt or saved profile',async t=>{
  environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-agy-reuse-connect-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;delete process.env.GEMINI_AUTH_HOME;
@@ -87,4 +87,24 @@ test('Google connector reuses the existing account with one isolated check and n
 test('failed Google reuse stops connection without new login, account substitution or credential persistence',async t=>{
  environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-agy-reuse-fail-'));t.after(()=>rmSync(root,{recursive:true,force:true}));process.env.HOME=root;delete process.env.GEMINI_CLI_PATH;
  let calls=0;await assert.rejects(connectGemini(new AbortController().signal,{installation:()=>({cli:join(root,'fake'),root}),check:async()=>{calls++;throw Error('existing auth unavailable');}}),/unavailable/);assert.equal(calls,1);assert.equal(process.env.GEMINI_CLI_PATH,undefined);assert.equal(existsSync(join(root,'.local/share/synqo/gemini')),false);
+});
+
+
+test('existing mixed providers remain selectable at startup without creating an engine session',async t=>{
+ environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-all-start-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ mkdirSync(join(root,'auth'),{mode:0o700});writeFileSync(join(root,'auth/auth.json'),'{}',{mode:0o600});writeFileSync(join(root,'artifact'),'fixture');
+ Object.assign(process.env,{GROK_BUILD_AUTH_HOME:join(root,'auth'),GROK_BUILD_PODMAN:join(root,'artifact'),GROK_BUILD_LINUX_BINARY:join(root,'artifact'),GROK_BUILD_VM_IMAGE:join(root,'artifact'),GROK_BUILD_VM_IMAGE_SHA256:'a'.repeat(64),GROK_BUILD_EGRESS_HOSTS:'["grok.com"]'});
+ const logs:string[]=[];const app=await preparePersonalDiscussion(['--enable-inference','--with-grok','--with-gemini'],async p=>({...ok,stdout:p==='codex'?'Logged in using ChatGPT':'{"loggedIn":true,"authMethod":"claude.ai"}'}),s=>logs.push(s),{installation:()=>({cli:join(root,'agy'),root})});t.after(()=>app.shutdown());
+ let payload='';await app.handler({method:'GET',url:'/api/health',headers:{}} as IncomingMessage,{writeHead(){},end(s:string){payload=s;}} as unknown as ServerResponse);
+ assert.deepEqual(JSON.parse(payload).availableProviders.map((p:{id:string})=>p.id),['codex','claude','grok','gemini','ollama-local','ollama-cloud']);assert.equal(app.engine.sessions.size,0);assert.doesNotMatch(logs.join('\n'),/Grok authentication completed/);
+});
+
+
+for(const withGrok of [false,true])test(`noninteractive ${withGrok?'Grok and Gemini':'Gemini'} startup needs no Codex or Claude account`,async t=>{
+ environment(t);const root=mkdtempSync(join(tmpdir(),'synqo-no-core-start-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ mkdirSync(join(root,'auth'),{mode:0o700});writeFileSync(join(root,'auth/auth.json'),'{}',{mode:0o600});writeFileSync(join(root,'artifact'),'fixture');
+ Object.assign(process.env,{GROK_BUILD_AUTH_HOME:join(root,'auth'),GROK_BUILD_PODMAN:join(root,'artifact'),GROK_BUILD_LINUX_BINARY:join(root,'artifact'),GROK_BUILD_VM_IMAGE:join(root,'artifact'),GROK_BUILD_VM_IMAGE_SHA256:'a'.repeat(64),GROK_BUILD_EGRESS_HOSTS:'["grok.com"]'});
+ const checked:string[]=[];const app=await preparePersonalDiscussion(['--enable-inference','--with-gemini',...(withGrok?['--with-grok']:[])],async(provider,action)=>{checked.push(provider+':'+action);return {...ok,code:1};},()=>{},{installation:()=>({cli:join(root,'agy'),root})});t.after(()=>app.shutdown());
+ let payload='';await app.handler({method:'GET',url:'/api/health',headers:{}} as IncomingMessage,{writeHead(){},end(s:string){payload=s;}} as unknown as ServerResponse);
+ const health=JSON.parse(payload);assert.deepEqual(health.agents,withGrok?['grok','gemini']:['gemini','gemini-2']);assert.ok(!health.availableProviders.some((p:{id:string})=>['codex','claude'].includes(p.id)));assert.equal(health.authentication,'subscription');assert.equal(app.engine.sessions.size,0);assert.deepEqual(checked,['codex:status','claude:status']);
 });

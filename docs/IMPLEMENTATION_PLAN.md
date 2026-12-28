@@ -43,6 +43,74 @@ The P6 weights below partition that work for tracking, not the overall gate.
 Previous offline implementation: review, implement, verify, document complete (4/4); delivered in PR #8 (https://github.com/synaptixs/koinous/pull/8), merged at c648369. P6 track is 80%; empirical E5 remains 0/1. Final empirical completion requires real evidence, not mocks.
 
 
+### Reuse configured providers during routine startup
+
+A routine `demo:live --with-grok` restart called the full `connect` action, which
+reverified/downloaded runtime artifacts, created a disposable VM and ran native
+initialize/authenticate before starting HTTP. Its15-second authentication protocol
+deadline aborted the whole launcher (`Grok Build deadline exceeded`) even though a
+private login profile and runtime were already configured. The failed run retained
+its log; owned VM audits showed removed, guest credentials absent and no lifecycle
+lock. No model prompt was submitted.
+
+A new metadata-only `reuse` action returns configured/profile presence honestly as
+`authentication:not-verified`, without install, login, VM boot or protocol calls.
+Incomplete selected setup still follows the original full connection gate. Explicit
+connect/check commands and model/metadata operation isolation, pinning, credentials,
+egress, deadlines and cleanup remain unchanged. Both guided onboarding and explicit
+Grok startup use reuse; startup logs no longer claim that reused Grok authentication
+was checked. Guided selection keeps optional Ollama transports available.
+
+Plain noninteractive `npm run demo:live` now detects the configured Grok profile and
+pinned Google transport and includes them in startup alongside independently checked
+OpenAI/Claude logins. Interactive startup retains the explicit four-provider wizard.
+Google local settings are whitelisted to their owning server/check children, and no
+account identity/credential is emitted by detection. CLI presence is not an account
+or entitlement claim; explicit connection/model-list actions perform their normal
+verification. No provider model is selected or discussion launched by startup.
+
+Pre-edit PKG against main06e7ddc measured callers/docs: personalGrokSetup8/0,
+demoLive14/0, connectAccounts8/1, preparePersonalDiscussion12/1,
+runDemoCommand11/1. All untruncated; TypeScript untraced calls are not tracked and
+caller counts are a floor. Regression gaps are the Grok/demo/start-real CLI module
+entries; offline entrypoint and injected startup tests cover routing and zero dispatch.
+New regression cases prove that an auth check failing with a deadline is never
+called during reuse, explicit checks still fail, cancelled reuse stops, missing
+credentials require setup, and all configured providers remain selectable without
+an engine session. Isolated test HOME avoids reading the user's connected profile
+as a synthetic fresh-user fixture.
+
+The full post-fix gate passed: TypeScript,866 Node tests (0 skipped), Python guest22,
+egress15, knowledge21 (1 skipped), consumer33 (19 skipped), and diff whitespace
+checks. An initial focused run with the real HOME hit an existing test assumption
+that no Grok profile exists; the isolated-HOME run and full fixture gate passed.
+Actual plain `PORT=3030 npm run demo:live` reused Grok without starting its VM,
+confirmed the existing OpenAI/Claude accounts and exposed Codex, Claude, Grok,
+Gemini and both Ollama transports. The first acceptance launch found3030 occupied;
+its idle Synqo listener was identified and replaced, and the final main startup
+passed. Browser Full discussion exposes Grok/Gemini; Start stayed disabled and no
+model catalog query, prompt or discussion was submitted. Read-only APIs retain3
+KGs and19 saved discussions. Preservation hashes/counts match1,350 KG snapshot
+files,268 saved-session files, environment, registry,4 Ollama manifests and91 current
+Spine knowledge files. Spine HEAD/status/diff are unchanged. No dependency changed.
+
+Pre-delivery review fixed two edge cases. Noninteractive Grok+Gemini (or Gemini
+alone with two explicit model slots) now starts without a Codex/Claude account;
+missing native accounts stay disabled, and no model is selected or called. Google
+transport discovery now resolves its pinned/private/native paths from the supplied
+home instead of falling back to ambient process settings. Explicit and empty CLI
+overrides retain precedence. Tests cover both standalone startup rosters and home
+isolation. Before review edits, working-tree PKG measured configuredDemoProviders
+3 callers/0 docs (no listed gaps) and preparePersonalDiscussion13 callers/1 doc
+(start-real module entry gap), untruncated; TypeScript untraced calls remain not
+tracked. The existing CLI help test and actual plain launcher acceptance complement
+injected entrypoint tests. No additional real provider authentication was attempted.
+The final post-review `npm run check` passed: TypeScript,869 Node tests (0 skips),
+Python guest22, egress15, knowledge21 (1 skip), consumer33 (19 skips), and
+`git diff --check`. Preservation was rechecked against the review-start baseline:
+environment, registry,1,350 snapshot files,268 saved-session files,4 Ollama manifests,
+91 Spine knowledge files and Spine HEAD/status/diff all remain unchanged.
+
 ### Ollama Cloud catalog without model registration (2026-12-16)
 
 This supersedes the November 5 registration-help flow retained below as history.

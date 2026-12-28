@@ -87,7 +87,7 @@ export async function connectAccounts(signal:AbortSignal,options:{ask?:SetupQues
     const result=await auth(provider,'login',signal);signal.throwIfAborted();if(result.code!==0||!subscriptionReady(provider,await auth(provider,'status',signal)))throw Error(provider+' login was not confirmed. No discussion was started.');
    }else if(provider==='grok'){
     log('Preparing Grok automatically. First connection downloads about 1 GiB; Synqo manages its private isolated runtime.');
-    if(options.grok)await options.grok(signal);else await personalGrokSetup('connect',signal,{log});
+    if(options.grok)await options.grok(signal);else await personalGrokSetup('reuse',signal,{log});
    }else{
     log('Reusing the existing Antigravity Google login and checking it inside isolation. No new sign-in or model prompt.');
     if(options.gemini)await options.gemini(signal);else await connectGemini(signal);

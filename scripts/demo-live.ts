@@ -1,8 +1,10 @@
-import {GROK_SETUP_SETTINGS} from '../src/grok-setup.ts';
+import {homedir} from 'node:os';
+import {geminiInstallation,geminiPersonalPaths} from '../src/gemini.ts';
+import {GROK_SETUP_SETTINGS,grokSetupStatus} from '../src/grok-setup.ts';
 import {spawn} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {openSync,readFileSync,fstatSync,closeSync,constants} from 'node:fs';
+import {openSync,readFileSync,fstatSync,closeSync,constants,existsSync} from 'node:fs';
 import {parseEnv} from 'node:util';
 import type {AuthResult} from '../src/subscription-setup.ts';
 import {subscriptionEnvironment} from '../src/provider-config.ts';
@@ -33,7 +35,7 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   // Knowledge configuration belongs only to the app server, never install/auth children.
   if(command.purpose==='server'||command.purpose==='grok-setup')Object.assign(env,localGrokEnvironment(root));
   if(command.purpose==='server')Object.assign(env,localKnowledgeEnvironment(root));
-  if(command.purpose==='server'||command.purpose==='gemini-setup')for(const key of extraProviderSettings)if(process.env[key])Object.assign(env,{[key]:process.env[key]});
+  if(command.purpose==='server'||command.purpose==='gemini-setup')Object.assign(env,localSettings(root,process.env,extraProviderSettings,'Google'));
   // PORT is an optional launcher setting.
   if(process.env.PORT)Object.assign(env,{PORT:process.env.PORT});
   if(command.purpose==='server'&&process.env.npm_execpath)Object.assign(env,{SYNQO_SETUP_NPM_CLI:process.env.npm_execpath});
@@ -51,9 +53,18 @@ export function runDemoCommand(command:DemoCommand,signal:AbortSignal):Promise<A
   if(signal.aborted)stop();
  });
 }
-export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:AbortSignal;log?:(s:string)=>void;npmPath?:string;nodeVersion?:string;interactive?:boolean}={}){
+// Metadata-only availability. Neither this probe nor reuse certifies authentication.
+export function configuredDemoProviders(directory=root,source:NodeJS.ProcessEnv=process.env){
+ const grok=grokSetupStatus({...source,...localGrokEnvironment(directory,source)});
+ const google=localSettings(directory,source,extraProviderSettings,'Google');let gemini=false;
+ const home=source.HOME??homedir(),paths=geminiPersonalPaths(home);
+ const cli=google.GEMINI_CLI_PATH??(existsSync(paths.cli)?paths.cli:resolve(home,'.local/bin/agy'));
+ try{geminiInstallation(cli);gemini=true;}catch{/* Unavailable Google transport stays off until explicit setup. */}
+ return {grok:grok.configured&&grok.credentialPresent,gemini};
+}
+export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:AbortSignal;log?:(s:string)=>void;npmPath?:string;nodeVersion?:string;interactive?:boolean;configuredProviders?:()=>{grok:boolean;gemini:boolean}}={}){
  const log=options.log??console.log,run=options.run??runDemoCommand,signal=options.signal??new AbortController().signal;
- if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies and opens guided account setup in an interactive terminal. Choose OpenAI, Claude, Grok and/or Gemini; reuse or connect your own accounts, then use the live UI. No model prompt until Start discussion. Grok downloads its verified private runtime automatically on macOS Apple Silicon; no manual VM configuration. Google uses the pinned Antigravity CLI, installed privately when needed. Google reuses the existing Antigravity account without a separate sign-in; its credential is read into a disposable isolated profile and deleted afterward. Registered KGs and saved sessions are preserved. Noninteractive startup checks existing OpenAI/Claude logins and skips unavailable providers. Use -- --connect to request the wizard explicitly, -- --grok-connect for automatic Grok setup only, -- --grok-login for browser login only, -- --grok-status for metadata, -- --grok-check for authentication-only VM verification, or -- --gemini-check for Antigravity Google login status without login or a model prompt. Legacy -- --openai-only and -- --with-grok --with-gemini remain available. Requires Node 22.16+ and internet for installation. Ctrl+C cancels setup or stops the server.');return;}
+ if(args.length===1&&args[0]==='--help'){log('npm run demo:live — installs pinned dependencies and opens guided account setup in an interactive terminal. Choose OpenAI, Claude, Grok and/or Gemini; reuse or connect your own accounts, then use the live UI. No model prompt until Start discussion. Grok downloads its verified private runtime automatically on macOS Apple Silicon; no manual VM configuration. Google uses the pinned Antigravity CLI, installed privately when needed. Google reuses the existing Antigravity account without a separate sign-in; its credential is read into a disposable isolated profile and deleted afterward. Registered KGs and saved sessions are preserved. Noninteractive startup checks existing OpenAI/Claude logins and reuses configured Grok/Google transports; authentication and model access remain unverified until explicit checks. Use -- --connect to request the wizard explicitly, -- --grok-connect for automatic Grok setup only, -- --grok-login for browser login only, -- --grok-status for metadata, -- --grok-check for authentication-only VM verification, or -- --gemini-check for Antigravity Google login status without login or a model prompt. Legacy -- --openai-only and -- --with-grok --with-gemini remain available. Requires Node 22.16+ and internet for installation. Ctrl+C cancels setup or stops the server.');return;}
  const grokAction=args.length===1&&['--grok-status','--grok-login','--grok-check','--grok-connect'].includes(args[0])?args[0].slice(7):undefined;
  const geminiCheck=args.length===1&&args[0]==='--gemini-check';
  const openaiOnly=args.includes('--openai-only');
@@ -69,12 +80,14 @@ export async function demoLive(args:string[],options:{run?:DemoRunner;signal?:Ab
  if((await step({file:process.execPath,args:[npmPath,'ci','--include=dev','--include=optional'],capture:false,timeoutMs:600000})).code!==0)throw Error('Dependency installation failed. Check internet/registry access, then rerun npm run demo:live.');
  // The guarded server owns status checks and the available-provider roster.
  log('Preparing '+(openaiOnly?'Codex':'selected provider')+' account logins and starting the live UI; unavailable providers are skipped. Open the URL printed below. Start discussion uses account quota. Ctrl+C stops the server.');
- if(args.includes('--with-grok')){
-  log('Connecting Grok and preparing its private runtime automatically; no model prompt.');
-  if((await step({file:process.execPath,args:['--experimental-strip-types','scripts/grok-personal-setup.ts','connect'],capture:false,timeoutMs:1800000,purpose:'grok-setup'})).code!==0)throw Error('Grok account setup did not complete. No app or discussion started.');
- }
  const guided=!args.length&&(options.interactive??process.stdin.isTTY);
- const result=await step({file:process.execPath,args:['--experimental-strip-types','scripts/start-real.ts','--enable-inference',...(guided?['--connect']:args)],capture:false,timeoutMs:0,purpose:'server'});
+ const configured=!args.length&&!guided?(options.configuredProviders??configuredDemoProviders)():{grok:false,gemini:false};
+ const serverArgs=args.length?args:[...(configured.grok?['--with-grok']:[]),...(configured.gemini?['--with-gemini']:[])];
+ if(serverArgs.includes('--with-grok')){
+  log('Reusing configured Grok setup, or connecting it if incomplete; no model prompt.');
+  if((await step({file:process.execPath,args:['--experimental-strip-types','scripts/grok-personal-setup.ts','reuse'],capture:false,timeoutMs:1800000,purpose:'grok-setup'})).code!==0)throw Error('Grok account setup did not complete. No app or discussion started.');
+ }
+ const result=await step({file:process.execPath,args:['--experimental-strip-types','scripts/start-real.ts','--enable-inference',...(guided?['--connect']:serverArgs)],capture:false,timeoutMs:0,purpose:'server'});
  if(result.code!==0)throw Error('Live demo server exited unsuccessfully. Check the message above; no automatic restart.');
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){

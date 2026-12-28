@@ -4,7 +4,7 @@ import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync,symlinkSync,chmo
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {demoLive,localGrokEnvironment,localKnowledgeEnvironment,runDemoCommand} from '../scripts/demo-live.ts';
+import {demoLive,configuredDemoProviders,localGrokEnvironment,localKnowledgeEnvironment,runDemoCommand} from '../scripts/demo-live.ts';
 import {grokSetupStatus,requireGrokSetup,personalGrokSetup,grokLoginCommand,GROK_SETUP_SETTINGS,personalGrokEnvironment,installPersonalGrokBinary,GROK_LOGIN_URL,runGrokLogin} from '../src/grok-setup.ts';
 import {vmConfig} from '../src/grok-vm-lifecycle.ts';
 const ok={code:0,stdout:'',stderr:''};
@@ -71,4 +71,34 @@ test('browser-login runner uses only the private profile and cleans its workspac
  const code=`require('node:fs').writeFileSync(process.argv[1],JSON.stringify({cwd:process.cwd(),profile:process.env.GROK_HOME,key:process.env.XAI_API_KEY,live:process.env.KOINOUS_ENABLE_INFERENCE,grok:process.env.GROK_BUILD_ENABLE_INFERENCE}));`;
  assert.equal(await runGrokLogin({file:process.execPath,args:['-e',code,observed],home:env.GROK_BUILD_AUTH_HOME},new AbortController().signal),0);const data=JSON.parse(readFileSync(observed,'utf8'));assert.equal(data.key,undefined);assert.equal(data.profile,env.GROK_BUILD_AUTH_HOME);assert.equal(data.live,'0');assert.equal(data.grok,'0');assert.equal(existsSync(data.cwd),false);
  const abort=new AbortController(),pending=runGrokLogin({file:process.execPath,args:['-e',`require('node:fs').writeFileSync(process.argv[1],process.cwd());setInterval(()=>{},1000);`,ready],home:env.GROK_BUILD_AUTH_HOME},abort.signal);const deadline=Date.now()+5000;while(!existsSync(ready)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));assert.ok(existsSync(ready));abort.abort();await assert.rejects(pending,/cancelled/);assert.equal(existsSync(readFileSync(ready,'utf8')),false);
+});
+
+
+test('routine reuse of configured Grok never installs, logs in or runs VM authentication; explicit check remains available',async t=>{
+ const {env}=fixture(t),before=readFileSync(join(env.GROK_BUILD_AUTH_HOME,'auth.json'));let checks=0;
+ const options={env,install:async()=>{throw Error('MUST_NOT_INSTALL');},login:async()=>{throw Error('MUST_NOT_LOGIN');},check:async()=>{checks++;throw Error('AUTH_DEADLINE');}};
+ const result=await personalGrokSetup('reuse',new AbortController().signal,options);
+ assert.equal(result.authentication,'not-verified');assert.equal(result.inferencePerformed,false);assert.ok('reused' in result&&result.reused);assert.equal(checks,0);
+ assert.deepEqual(readFileSync(join(env.GROK_BUILD_AUTH_HOME,'auth.json')),before);
+ const old=process.env.GROK_BUILD_ENABLE_INFERENCE;process.env.GROK_BUILD_ENABLE_INFERENCE='0';t.after(()=>{if(old===undefined)delete process.env.GROK_BUILD_ENABLE_INFERENCE;else process.env.GROK_BUILD_ENABLE_INFERENCE=old;});
+ await assert.rejects(personalGrokSetup('check',new AbortController().signal,options),/AUTH_DEADLINE/);assert.equal(checks,1);
+ await assert.rejects(personalGrokSetup('reuse',AbortSignal.abort(),options));assert.equal(checks,1);
+});
+test('missing Grok credentials still require setup, while configured transport discovery is metadata only',async t=>{
+ const {root,env}=fixture(t);const discovered=configuredDemoProviders(root,{...env,GEMINI_CLI_PATH:join(root,'missing-agy')});assert.deepEqual(discovered,{grok:true,gemini:false});
+ rmSync(join(env.GROK_BUILD_AUTH_HOME,'auth.json'));assert.deepEqual(configuredDemoProviders(root,{...env,GEMINI_CLI_PATH:join(root,'missing-agy')}),{grok:false,gemini:false});
+ let logins=0;await assert.rejects(personalGrokSetup('reuse',new AbortController().signal,{env,command:()=>({file:'/fixture/grok',args:['login'],home:env.GROK_BUILD_AUTH_HOME}),login:async()=>{logins++;return 1;},check:async()=>{throw Error('MUST_NOT_CHECK');}}),/login did not complete/);assert.equal(logins,1);
+});
+
+
+test('configured discovery recognizes the pinned existing Google transport without authentication or model calls',{skip:!process.env.SYNQO_GEMINI_TEST_CLI},t=>{
+ const {root,env}=fixture(t);assert.deepEqual(configuredDemoProviders(root,{...env,GEMINI_CLI_PATH:process.env.SYNQO_GEMINI_TEST_CLI}),{grok:true,gemini:true});
+});
+
+
+test('Google transport discovery stays within the supplied home and respects explicit and empty CLI overrides',{skip:!process.env.SYNQO_GEMINI_TEST_CLI},t=>{
+ const {root,env}=fixture(t),old=process.env.GEMINI_CLI_PATH;process.env.GEMINI_CLI_PATH=process.env.SYNQO_GEMINI_TEST_CLI;t.after(()=>{if(old===undefined)delete process.env.GEMINI_CLI_PATH;else process.env.GEMINI_CLI_PATH=old;});
+ const source={...env,HOME:root};assert.equal(configuredDemoProviders(root,source).gemini,false);
+ mkdirSync(join(root,'.local/bin'),{recursive:true});symlinkSync(process.env.SYNQO_GEMINI_TEST_CLI!,join(root,'.local/bin/agy'));assert.equal(configuredDemoProviders(root,source).gemini,true);
+ assert.equal(configuredDemoProviders(root,{...source,GEMINI_CLI_PATH:''}).gemini,false);assert.equal(configuredDemoProviders(root,{...source,GEMINI_CLI_PATH:join(root,'missing')}).gemini,false);
 });
