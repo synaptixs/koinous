@@ -110,6 +110,12 @@ Python guest22, egress15, knowledge21 (1 skip), consumer33 (19 skips), and
 `git diff --check`. Preservation was rechecked against the review-start baseline:
 environment, registry,1,350 snapshot files,268 saved-session files,4 Ollama manifests,
 91 Spine knowledge files and Spine HEAD/status/diff all remain unchanged.
+The first GitHub Python CodeQL attempt scanned26/26 files and exported SARIF,
+then failed uploading results because the runner timed out connecting to
+api.github.com:443. JavaScript/TypeScript analysis passed. GitHub refused the
+failed-job rerun request (`This workflow run cannot be retried`). This documentation
+update records the failure and requests fresh pull-request checks; application
+source and the passed local quality-gate inputs are unchanged.
 
 ### Ollama Cloud catalog without model registration (2026-12-16)
 
